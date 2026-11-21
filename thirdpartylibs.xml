@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>thirdparty/scorm-again</location>
+    <name>scorm-again</name>
+    <version>3.4.7</version>
+    <license>MIT</license>
+    <licenseversion></licenseversion>
+    <repository>https://github.com/jcputney/scorm-again</repository>
+    <copyrights>
+      <copyright>Copyright (c) 2020 Jonathan Putney</copyright>
+    </copyrights>
+  </library>
+</libraries>

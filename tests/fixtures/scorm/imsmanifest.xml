@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic task36 fixture, authored for Nextpool, GPL-3.0-or-later.
+     Used by the task37 manifest-import and persistence tests. -->
+<manifest identifier="nextpool-task36-multi" xmlns="http://www.imsglobal.org/xsd/imscp_v1p1"
+ xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_v1p3" xmlns:imsss="http://www.imsglobal.org/xsd/imsss">
+ <metadata><schema>ADL SCORM</schema><schemaversion>2004 4th Edition</schemaversion></metadata>
+ <organizations default="root"><organization identifier="root">
+  <title>Two synthetic SCOs</title>
+  <item identifier="a" identifierref="resource-a"><title>A</title></item>
+  <item identifier="b" identifierref="resource-b"><title>B</title></item>
+  <imsss:sequencing><imsss:controlMode choice="true" flow="true"/></imsss:sequencing>
+ </organization></organizations>
+ <resources>
+  <resource identifier="resource-a" type="webcontent" adlcp:scormType="sco" href="a.html"><file href="a.html"/></resource>
+  <resource identifier="resource-b" type="webcontent" adlcp:scormType="sco" href="b.html"><file href="b.html"/></resource>
+ </resources>
+</manifest>

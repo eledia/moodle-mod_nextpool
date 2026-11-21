@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Minimal TinCan package for the mod_nextpool tests (task49). Written for this repository, GPL v3 or later. -->
+<tincan xmlns="http://projecttincan.com/tincan.xsd">
+    <activities>
+        <activity id="https://example.com/xapi/nextpool-fixture" type="http://adlnet.gov/expapi/activities/course">
+            <name>Nextpool fixture package</name>
+            <description lang="en-US">Sends completed, passed and failed statements to the launching LRS.</description>
+            <launch lang="en-US">index.html</launch>
+        </activity>
+        <activity id="https://example.com/xapi/nextpool-fixture/question1" type="http://adlnet.gov/expapi/activities/cmi.interaction">
+            <name>Question 1</name>
+        </activity>
+    </activities>
+</tincan>

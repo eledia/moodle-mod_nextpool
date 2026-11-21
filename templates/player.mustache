@@ -1,0 +1,87 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_nextpool/player
+
+    Embedded player of a Nextpool activity: the launched package in a sandboxed frame (plan §5.3),
+    below a slim toolbar with the way back to the info page, fullscreen and a new window (task107).
+    After the start the focus moves to the player region, ahead of its links and the frame (bug63, U-24).
+
+    Context variables required for this template:
+    * url - TinCan launch URL
+    * title - Title of the content (plain text), names the frame
+    * height - Preferred frame height in pixels; the frame shrinks to the window (bug73)
+    * backurl - Info page of the activity
+    * isolated - Separate-origin runtime whose response enforces its own sandbox
+
+    Example context (json):
+    {
+        "url": "https://example.com/mod/nextpool/content.php/5/0123/index.html?endpoint=x",
+        "title": "Fire safety basics",
+        "height": 600,
+        "backurl": "https://example.com/mod/nextpool/view.php?id=5"
+    }
+}}
+<div class="mod_nextpool-player" id="nextpool-player-region" role="region" aria-label="{{title}}" tabindex="-1">
+    <div class="mod_nextpool-toolbar d-flex align-items-center gap-1 mb-1">
+        <a href="{{backurl}}" class="mod_nextpool-toolbar-back">
+            <i class="icon fa fa-arrow-left fa-fw" aria-hidden="true"></i>{{#str}} backtooverview, mod_nextpool {{/str}}
+        </a>
+        <div class="d-flex gap-1 ms-auto">
+            <button type="button" class="mod_nextpool-toolbar-action" id="nextpool-player-fullscreen" hidden
+                    title="{{#str}} fullscreen, mod_nextpool {{/str}}" aria-label="{{#str}} fullscreen, mod_nextpool {{/str}}">
+                <i class="icon fa fa-expand fa-fw" aria-hidden="true"></i><span class="d-none d-md-inline">{{#str}} fullscreen, mod_nextpool {{/str}}</span>
+            </button>
+            <a href="{{url}}" target="_blank" rel="noopener" class="mod_nextpool-toolbar-action"
+               title="{{#str}} openinnewwindow, mod_nextpool {{/str}}" aria-label="{{#str}} openinnewwindow, mod_nextpool {{/str}}">
+                <i class="icon fa fa-arrow-up-right-from-square fa-fw" aria-hidden="true"></i><span class="d-none d-md-inline">{{#str}} openinnewwindow, mod_nextpool {{/str}}</span>
+            </a>
+        </div>
+    </div>
+    <iframe src="{{url}}" id="nextpool-player" name="nextpool-player" title="{{title}}" class="w-100 mod_nextpool-frame" style="--mod-nextpool-frameheight: {{height}}px;"
+        {{^isolated}}sandbox="allow-scripts allow-forms allow-popups allow-modals"{{/isolated}} referrerpolicy="no-referrer" allow="fullscreen"></iframe>
+</div>
+{{#js}}
+document.getElementById('nextpool-player-region').focus();
+(function() {
+    var frame = document.getElementById('nextpool-player');
+    var fitFrame = function() {
+        if (frame) {
+            frame.style.setProperty('--mod-nextpool-availableheight',
+                Math.max(240, window.innerHeight - frame.getBoundingClientRect().top - 24) + 'px');
+        }
+    };
+    fitFrame();
+    window.addEventListener('resize', fitFrame);
+    window.addEventListener('message', function(event) {
+        if (frame && event.source === frame.contentWindow && event.data && event.data.type === 'nextpool-back') {
+            window.location.assign(document.querySelector('.mod_nextpool-toolbar-back').href);
+        }
+    });
+    var button = document.getElementById('nextpool-player-fullscreen');
+    if (!frame || !button || !document.fullscreenEnabled || !frame.requestFullscreen) {
+        return;
+    }
+    button.hidden = false;
+    button.addEventListener('click', function() {
+        frame.requestFullscreen().catch(function() {
+            // Fullscreen refused by the browser: the player stays as it is.
+            return null;
+        });
+    });
+})();
+{{/js}}

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- Minimal TinCan package for the mod_nextpool tests (task49). Written for this repository, GPL v3 or later. -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Nextpool fixture package</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <main>
+        <h1>Nextpool fixture package</h1>
+        <p>Report a result to the learning record store that launched this package.</p>
+        <button type="button" data-verb="completed">Report completed</button>
+        <button type="button" data-verb="passed" data-score="0.8">Report passed with 80 %</button>
+        <button type="button" data-verb="failed" data-score="0.3">Report failed with 30 %</button>
+        <p id="status" role="status">Ready</p>
+    </main>
+    <script>
+        // Read what authoring tools such as Articulate Rise read unguarded while loading (bug99). In the
+        // sandbox these throw unless content.php put its compatibility script first; then nothing below runs.
+        void navigator.serviceWorker;
+        document.cookie = 'nextpool_fixture=1';
+        window.localStorage.setItem('nextpool_fixture', document.cookie);
+        void window.sessionStorage.getItem('nextpool_fixture');
+
+        // TinCan launch parameters (Rustici launch): endpoint, auth, actor, registration, activity_id.
+        const params = new URLSearchParams(window.location.search);
+        const endpoint = (params.get('endpoint') || '').replace(/\/?$/, '/');
+        const status = document.getElementById('status');
+        const verbs = {
+            completed: 'http://adlnet.gov/expapi/verbs/completed',
+            passed: 'http://adlnet.gov/expapi/verbs/passed',
+            failed: 'http://adlnet.gov/expapi/verbs/failed'
+        };
+
+        const send = async(verb, score) => {
+            const statement = {
+                actor: JSON.parse(params.get('actor')),
+                verb: {id: verbs[verb], display: {'en-US': verb}},
+                object: {objectType: 'Activity', id: params.get('activity_id')},
+                context: {registration: params.get('registration')}
+            };
+            if (verb === 'completed') {
+                statement.result = {completion: true};
+            } else {
+                statement.result = {
+                    score: {scaled: score, raw: score * 100, min: 0, max: 100},
+                    success: verb === 'passed',
+                    completion: true
+                };
+            }
+            const response = await fetch(endpoint + 'statements', {
+                method: 'POST',
+                headers: {
+                    'Authorization': params.get('auth'),
+                    'X-Experience-API-Version': '1.0.3',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(statement)
+            });
+            status.textContent = response.ok ? 'Sent ' + verb : 'Error ' + response.status;
+        };
+
+        document.querySelectorAll('button[data-verb]').forEach((button) => {
+            button.addEventListener('click', () => {
+                status.textContent = 'Sending';
+                send(button.dataset.verb, parseFloat(button.dataset.score || '0')).catch((error) => {
+                    status.textContent = 'Error ' + error.message;
+                });
+            });
+        });
+    </script>
+</body>
+</html>

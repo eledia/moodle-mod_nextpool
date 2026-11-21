@@ -1,0 +1,21 @@
+/* Isolated player only; native controls retain browser/user colours and focus styling. */
+.np-scorm-runtime nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.np-scorm-runtime button,
+.np-scorm-runtime select {
+    min-block-size: 2.75rem;
+    max-inline-size: 100%;
+}
+.np-scorm-runtime .np-scorm-content {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 70vh;
+    border: 0;
+}
+.np-scorm-runtime .np-scorm-content[hidden] {
+    display: none;
+}

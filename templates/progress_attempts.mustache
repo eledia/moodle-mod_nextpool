@@ -1,0 +1,79 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_nextpool/progress_attempts
+
+    Attempts of one learner in an activity (M07, US-M07-4, q107): start, version, result and score of each attempt.
+    No statements and no answers (FR-M07-06).
+
+    Context variables required for this template:
+    * caption - Caption of the table
+    * hasattempts - Whether there is any attempt
+    * attempts - List of number, start (formatted date), version (HTML), result (text), score (HTML)
+    * profileurl - Profile of the person in the course
+    * backurl - Progress page
+
+    Example context (json):
+    {
+        "caption": "Attempts of Sam Student",
+        "hasattempts": true,
+        "attempts": [
+            {"number": 1, "start": "1/10/26, 10:00", "version": "Version 1", "result": "Failed", "score": "40%"},
+            {"number": 2, "start": "2/10/26, 10:00", "version": "Version 2", "result": "Passed", "score": "90%"}
+        ],
+        "profileurl": "https://example.com/user/view.php?id=3&course=2",
+        "backurl": "https://example.com/mod/nextpool/progress.php?id=5"
+    }
+}}
+<div class="mod_nextpool-attempts">
+    <p class="d-flex flex-wrap gap-3">
+        <a href="{{backurl}}">
+            <i class="icon fa fa-arrow-left fa-fw" aria-hidden="true"></i>{{#str}} progress_back, mod_nextpool {{/str}}
+        </a>
+        <a href="{{profileurl}}">{{#str}} viewprofile {{/str}}</a>
+    </p>
+    {{#hasattempts}}
+    <div class="table-responsive">
+        <table class="generaltable mod_nextpool-attemptstable">
+            <caption class="visually-hidden">{{caption}}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} progress_attempt, mod_nextpool {{/str}}</th>
+                    <th scope="col">{{#str}} progress_started, mod_nextpool {{/str}}</th>
+                    <th scope="col">{{#str}} progress_version, mod_nextpool {{/str}}</th>
+                    <th scope="col">{{#str}} progress_result, mod_nextpool {{/str}}</th>
+                    <th scope="col">{{#str}} progress_score, mod_nextpool {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#attempts}}
+                <tr>
+                    <th scope="row">{{number}}</th>
+                    <td>{{start}}</td>
+                    <td>{{{version}}}</td>
+                    <td>{{result}}</td>
+                    <td>{{{score}}}</td>
+                </tr>
+                {{/attempts}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasattempts}}
+    {{^hasattempts}}
+    <div class="alert alert-info">{{#str}} progress_noattempts, mod_nextpool {{/str}}</div>
+    {{/hasattempts}}
+</div>

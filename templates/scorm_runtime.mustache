@@ -1,0 +1,29 @@
+{{!
+    @template mod_nextpool/scorm_runtime
+    Cookie-free runtime shell. Fixed same-origin assets, no Moodle session or AMD loader.
+    Sandbox enforced by the content response CSP; frame navigation restricted by the parent response CSP.
+    Example context (json): {"configuration": "{}"}
+}}
+<!doctype html>
+<html lang="{{language}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{#str}}scorm_content, mod_nextpool{{/str}}</title>
+<link rel="stylesheet" href="runtime?action=asset&amp;name=style"></head>
+<body class="np-scorm-runtime">
+<nav aria-label="{{#str}}scorm_navigation, mod_nextpool{{/str}}">
+<button type="button" data-request="previous">{{#str}}previous{{/str}}</button>
+<button type="button" data-request="continue">{{#str}}next{{/str}}</button>
+<button type="button" data-request="suspendAll">{{#str}}scorm_suspend, mod_nextpool{{/str}}</button>
+<button type="button" data-request="exitAll">{{#str}}scorm_end, mod_nextpool{{/str}}</button>
+<button type="button" data-save>{{#str}}scorm_save, mod_nextpool{{/str}}</button>
+<label for="activitychoice">{{#str}}scorm_activity, mod_nextpool{{/str}}</label>
+<select id="activitychoice"></select>
+<button type="button" data-choose>{{#str}}go{{/str}}</button>
+</nav>
+<main>
+<p role="status" aria-live="polite"></p>
+<iframe class="np-scorm-content" title="{{#str}}scorm_content, mod_nextpool{{/str}}" referrerpolicy="no-referrer" hidden></iframe>
+</main>
+<script type="application/json" id="configuration">{{{configuration}}}</script>
+<script src="runtime?action=asset&amp;name=engine"></script>
+<script type="module" src="runtime?action=asset&amp;name=runtime"></script>
+</body></html>

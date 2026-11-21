@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="mod/nextpool/db" VERSION="20261109" COMMENT="XMLDB file for Moodle mod/nextpool"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
+>
+  <TABLES>
+    <TABLE NAME="nextpool" COMMENT="Nextpool player activities: an xAPI package placed from the catalogue (M01-M04). The placement is found by cmid in local_nextpool_placement.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="course" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Course id this instance belongs to."/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Activity name shown in the course."/>
+        <FIELD NAME="intro" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Activity description."/>
+        <FIELD NAME="introformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Format of the intro field."/>
+        <FIELD NAME="display" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="embed" SEQUENCE="false" COMMENT="embed or window (q15)"/>
+        <FIELD NAME="completionstatus" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="completedorpassed" SEQUENCE="false" COMMENT="Completion rule: completed, passed, completedorpassed; empty when the rule is off (q11)"/>
+        <FIELD NAME="grademethod" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="highest" SEQUENCE="false" COMMENT="highest, latest or first score (q12)"/>
+        <FIELD NAME="grade" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="100" SEQUENCE="false" COMMENT="Maximum grade; 0 means no grading"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="playertype" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="xapi" />
+        <FIELD NAME="scormpackageid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" />
+        <FIELD NAME="scormgrademethod" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="latest" SEQUENCE="false" COMMENT="SCORM grade from the last terminated (latest) or the best attempt (q41)"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="course" TYPE="foreign" FIELDS="course" REFTABLE="course" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="nextpool_scorm_package" COMMENT="Immutable SCORM package snapshots">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" NOTNULL="true" LENGTH="10" SEQUENCE="true" />
+        <FIELD NAME="nextpoolid" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="contenthash" TYPE="char" NOTNULL="true" LENGTH="64" />
+        <FIELD NAME="manifestjson" TYPE="text" NOTNULL="true" />
+        <FIELD NAME="timecreated" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="nextpoolid" TYPE="foreign" FIELDS="nextpoolid" REFTABLE="nextpool" REFFIELDS="id" />
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="nextpool_scorm_attempt" COMMENT="Version-bound learner checkpoints and exclusive launch leases">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" NOTNULL="true" LENGTH="10" SEQUENCE="true" />
+        <FIELD NAME="nextpoolid" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="userid" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="packageid" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="attemptno" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="revision" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="checkpoint" TYPE="text" NOTNULL="true" />
+        <FIELD NAME="launchid" TYPE="char" NOTNULL="true" LENGTH="32" />
+        <FIELD NAME="tokenhash" TYPE="char" NOTNULL="true" LENGTH="64" />
+        <FIELD NAME="expires" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="timecreated" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="timemodified" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="nextpoolid" TYPE="foreign" FIELDS="nextpoolid" REFTABLE="nextpool" REFFIELDS="id" />
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id" />
+        <KEY NAME="packageid" TYPE="foreign" FIELDS="packageid" REFTABLE="nextpool_scorm_package" REFFIELDS="id" />
+        <KEY NAME="attemptnumber" TYPE="unique" FIELDS="nextpoolid, userid, attemptno" />
+        <KEY NAME="launch" TYPE="unique" FIELDS="launchid" />
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="nextpool_scorm_receipt" COMMENT="Idempotent checkpoint acknowledgements">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" NOTNULL="true" LENGTH="10" SEQUENCE="true" />
+        <FIELD NAME="attemptid" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="requestid" TYPE="char" NOTNULL="true" LENGTH="36" />
+        <FIELD NAME="payloadhash" TYPE="char" NOTNULL="true" LENGTH="64" />
+        <FIELD NAME="revision" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+        <FIELD NAME="timecreated" TYPE="int" NOTNULL="true" LENGTH="10" DEFAULT="0" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="attemptid" TYPE="foreign" FIELDS="attemptid" REFTABLE="nextpool_scorm_attempt" REFFIELDS="id" />
+        <KEY NAME="request" TYPE="unique" FIELDS="attemptid, requestid" />
+      </KEYS>
+    </TABLE>
+  </TABLES>
+</XMLDB>

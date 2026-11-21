@@ -1,0 +1,11 @@
+{
+  "version": "3.4.7",
+  "tagCommit": "060164c2e792b853ea10ddf143704f6b8e0b6762",
+  "tarball": "https://registry.npmjs.org/scorm-again/-/scorm-again-3.4.7.tgz",
+  "integrity": "sha512-tYGpqSpKb6uP8kqhHNvCNobj5x70KGPcM6ZrUjpfxsA9tUZSiYN7usNcAbyXgfwUrlCLF9ZyYKRl1UZ9oYk/rA==",
+  "sha256": "3bf2c41fc7a01d755782c9dba20e64c7a1d527632f54d9cb3b973c217fc8b0af",
+  "tagPackageVersionMatches": true,
+  "tagLicenseMatches": true,
+  "license": "MIT",
+  "runtimeBundleSha256": "94932cd97046237ff54d820b3a08a3030421157ec304610e2143cc9fdbf1286e"
+}

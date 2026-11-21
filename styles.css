@@ -1,0 +1,172 @@
+/* Styles for mod_nextpool. All selectors are namespaced with .path-mod-nextpool
+   because Moodle concatenates every plugin's CSS into one file. */
+
+/* The player keeps the configured height but never grows taller than the window, so the content and
+   its controls stay visible on small screens and at high zoom (bug73). */
+.path-mod-nextpool .mod_nextpool-frame {
+    height: min(var(--mod-nextpool-frameheight, 600px), var(--mod-nextpool-availableheight, calc(100dvh - 10rem)));
+    min-height: 240px;
+    border: 1px solid var(--lh-border, var(--bs-border-color, #dee2e6));
+    border-radius: var(--lh-radius, .75rem);
+    background: var(--lh-bg-white, #fff);
+}
+
+/* Full screen: the frame fills the screen without its card frame. */
+.path-mod-nextpool .mod_nextpool-frame:fullscreen {
+    border: 0;
+    border-radius: 0;
+}
+
+/* Player toolbar (task107): one slim line without frame or background; the player keeps its own frame.
+   The way back is a plain link; fullscreen and new window gain labels from medium width. */
+.path-mod-nextpool .mod_nextpool-toolbar-back {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 44px;
+}
+
+.path-mod-nextpool .mod_nextpool-toolbar-back .icon {
+    margin: 0;
+}
+
+.path-mod-nextpool .mod_nextpool-toolbar-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    gap: .35rem;
+    padding: .35rem;
+    border: 0;
+    border-radius: var(--lh-radius-btn, var(--bs-border-radius, .375rem));
+    color: var(--lh-primary, #194866);
+    background-color: transparent;
+    text-decoration: none;
+}
+
+.path-mod-nextpool .mod_nextpool-toolbar-action[hidden] {
+    display: none;
+}
+
+.path-mod-nextpool .mod_nextpool-toolbar-action .icon {
+    margin: 0;
+}
+
+.path-mod-nextpool .mod_nextpool-toolbar-action:hover,
+.path-mod-nextpool .mod_nextpool-toolbar-action:focus-visible {
+    background-color: var(--lh-primary-light, #f3f5f8);
+    color: var(--lh-primary-dark, #0f2b3d);
+}
+
+/* The player region is only a focus target for jumping in after the start (U-24), not a control:
+   no ring around it. Links, icon buttons and the content keep their visible focus ring. */
+.path-mod-nextpool #nextpool-player-region:focus {
+    outline: none;
+}
+
+.path-mod-nextpool .mod_nextpool-toolbar-action:focus-visible,
+.path-mod-nextpool .mod_nextpool-toolbar-back:focus-visible {
+    outline: .2rem solid var(--lh-primary, var(--bs-primary, var(--primary)));
+    outline-offset: .15rem;
+    box-shadow: var(--lh-focus-ring, 0 0 0 .25rem
+        var(--bs-focus-ring-color, color-mix(in srgb, var(--bs-primary, var(--primary)) 75%, transparent)));
+}
+
+/* Info page: licence and version as small tags next to the start button. */
+.path-mod-nextpool .mod_nextpool-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    padding: .25rem .65rem;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 50rem;
+    font-size: .875rem;
+    color: var(--bs-secondary-color, #6a737b);
+}
+
+.path-mod-nextpool .mod_nextpool-tag .icon {
+    margin: 0;
+}
+
+/* Own progress as steps: a filled mark with a check per reached step, a line between them. */
+.path-mod-nextpool .mod_nextpool-steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 0;
+}
+
+.path-mod-nextpool .mod_nextpool-step {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.path-mod-nextpool .mod_nextpool-step + .mod_nextpool-step::before {
+    content: "";
+    width: 2.5rem;
+    height: 2px;
+    margin: 0 .75rem;
+    background: var(--bs-border-color, #dee2e6);
+}
+
+.path-mod-nextpool .mod_nextpool-step.is-done + .mod_nextpool-step.is-done::before {
+    background: var(--bs-success, #357a32);
+}
+
+.path-mod-nextpool .mod_nextpool-step-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--bs-border-color, #dee2e6);
+    border-radius: 50%;
+    font-size: .8rem;
+}
+
+.path-mod-nextpool .mod_nextpool-step.is-done .mod_nextpool-step-mark {
+    border-color: var(--bs-success, #357a32);
+    background: var(--bs-success, #357a32);
+    color: #fff;
+}
+
+/* Grade as a ring: the value arc starts at the top. */
+.path-mod-nextpool .mod_nextpool-ring {
+    width: 3.5rem;
+    height: 3.5rem;
+}
+
+.path-mod-nextpool .mod_nextpool-ring circle {
+    fill: none;
+    stroke-width: 3.5;
+}
+
+.path-mod-nextpool .mod_nextpool-ring-track {
+    stroke: var(--bs-border-color, #dee2e6);
+}
+
+.path-mod-nextpool .mod_nextpool-ring-value {
+    stroke: var(--bs-success, #357a32);
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+    transform-origin: center;
+}
+
+.path-mod-nextpool .mod_nextpool-ring text {
+    font-size: .55rem;
+    font-weight: 600;
+    fill: currentColor;
+}
+
+.path-mod-nextpool .mod_nextpool-changelog summary {
+    color: var(--bs-link-color, #0f6cbf);
+    cursor: pointer;
+}
+
+/* Entry page when adding an activity (task170): the whole tile is the link, and it shows the focus of its link. */
+.path-mod-nextpool .mod_nextpool-addchoice__tile:focus-within {
+    outline: var(--bs-focus-ring-width, 0.25rem) solid var(--bs-focus-ring-color, currentColor);
+    outline-offset: 2px;
+}

@@ -1,0 +1,219 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_nextpool/view
+
+    Info page of a Nextpool activity (M04): start with licence (and attribution for Creative Commons)
+    as a tag, "All rights reserved" (also without a licence) as a focusable © icon with tooltip (task169),
+    own progress as steps and grade ring, and for teachers the applied version as a tag, its changelog
+    and a waiting version.
+
+    Context variables required for this template:
+    * unavailable - Whether there is no content to launch
+    * learnerremedy - Whether to show the learner next step when content is unavailable
+    * description, duration - Formatted catalogue description and expected learning time
+    * launchurl, cmid, sesskey - Target of the start form
+    * window - Whether the content opens in a new window
+    * status - Own progress: steps (label, done), finished, grade (text, percent, label) or null; null if not started
+    * allrightsreserved - {icon (HTML), label} for "All rights reserved", also without a licence; null otherwise
+    * license, licenseurl - Name (formatted HTML) and link of another licence, a tag without the © (task169)
+    * attribution - Author names (escaped HTML) for Creative Commons licences, or null
+    * viewversion - Whether the version block is shown
+    * versionnr, versionlabel, changelog - Applied version (label and changelog formatted HTML)
+    * pending - versionnr and url of a waiting version
+    * remedy - For people who manage the activity when nothing can be launched: reason, url and label (U-21)
+    * appliedversionkey, viewurl - Opaque version comparison value and page URL; in window mode a newer one is offered (U-23)
+
+    Example context (json):
+    {
+        "unavailable": false,
+        "launchurl": "https://example.com/mod/nextpool/launch.php",
+        "cmid": 5,
+        "sesskey": "abc",
+        "window": false,
+        "status": {
+            "steps": [{"label": "Started", "done": true}, {"label": "Completed", "done": true}],
+            "finished": true,
+            "grade": {"text": "80.00", "percent": 80, "label": "Grade: 80.00"}
+        },
+        "allrightsreserved": null,
+        "license": "Creative Commons - 4.0 International",
+        "licenseurl": "https://creativecommons.org/licenses/by/4.0/",
+        "attribution": "Ada Author (Text)",
+        "viewversion": true,
+        "versionnr": 2,
+        "versionlabel": "Spring edition",
+        "changelog": "<p>New chapter</p>",
+        "pending": {"versionnr": 3, "url": "https://example.com/local/nextpool/placements.php?courseid=2"},
+        "remedy": null,
+        "appliedversionkey": "session-hmac",
+        "viewurl": "https://example.com/mod/nextpool/view.php?id=5"
+    }
+}}
+<div class="mod_nextpool-view">
+    {{#unavailable}}
+        <div class="alert alert-info">
+            <p class="mb-0">{{#str}} contentunavailable, mod_nextpool {{/str}}</p>
+            {{#learnerremedy}}<p class="mb-0 mt-2">{{#str}} unavailable_learner, mod_nextpool {{/str}}</p>{{/learnerremedy}}
+            {{#remedy}}
+                <p class="mb-0 mt-2">{{reason}} <a href="{{url}}">{{label}}</a></p>
+            {{/remedy}}
+        </div>
+    {{/unavailable}}
+    {{^unavailable}}
+        {{#window}}
+            <div id="mod_nextpool-newversion-{{cmid}}" role="status" data-cmid="{{cmid}}" data-versionkey="{{appliedversionkey}}"></div>
+        {{/window}}
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+            <form method="post" action="{{launchurl}}" class="me-2"{{#window}} target="_blank"{{/window}}>
+                <input type="hidden" name="id" value="{{cmid}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <button type="submit" class="btn btn-primary"{{#window}} aria-describedby="mod_nextpool-windowhint-{{cmid}}"{{/window}}>
+                    {{#window}}<i class="icon fa fa-arrow-up-right-from-square fa-fw" aria-hidden="true"></i>{{#str}} launchwindow, mod_nextpool {{/str}}{{/window}}
+                    {{^window}}<i class="icon fa fa-play fa-fw" aria-hidden="true"></i>{{#str}} launch, mod_nextpool {{/str}}{{/window}}
+                </button>
+            </form>
+            <ul class="list-inline d-flex flex-wrap gap-2 mb-0" aria-label="{{#str}} contentinfo, mod_nextpool {{/str}}">
+                {{#allrightsreserved}}
+                <li><span class="mod_nextpool-licenseicon d-inline-flex align-items-center text-secondary" tabindex="0" data-bs-toggle="tooltip" title="{{label}}">{{{icon}}}<span class="visually-hidden">{{label}}</span></span></li>
+                {{/allrightsreserved}}
+                {{^allrightsreserved}}
+                <li class="mod_nextpool-tag">
+                    <span class="visually-hidden">{{#str}} license, mod_nextpool {{/str}}:</span>
+                    {{#licenseurl}}<a href="{{licenseurl}}">{{{license}}}</a>{{/licenseurl}}{{^licenseurl}}{{{license}}}{{/licenseurl}}
+                    {{#attribution}}<span class="mod_nextpool-attribution">· {{{.}}}</span>{{/attribution}}
+                </li>
+                {{/allrightsreserved}}
+                {{#viewversion}}
+                <li class="mod_nextpool-tag" title="{{#str}} appliedversion, mod_nextpool, {{versionnr}} {{/str}}">
+                    <i class="icon fa fa-code-branch fa-fw" aria-hidden="true"></i>
+                    {{#str}} version, mod_nextpool, {{versionnr}} {{/str}}{{#versionlabel}} · {{{versionlabel}}}{{/versionlabel}}
+                </li>
+                {{/viewversion}}
+            </ul>
+            {{#window}}
+                <p id="mod_nextpool-windowhint-{{cmid}}" class="w-100 mb-0 small text-muted">{{#str}} windowhint, mod_nextpool {{/str}}</p>
+            {{/window}}
+        </div>
+
+        {{#description}}<div class="mb-3">{{{description}}}</div>{{/description}}
+        {{#duration}}<p class="mb-4"><span class="fw-semibold">{{#str}} duration, local_nextpool {{/str}}:</span> {{duration}}</p>{{/duration}}
+
+        <section class="mod_nextpool-status mb-4" aria-labelledby="mod_nextpool-status-{{cmid}}">
+            <h2 id="mod_nextpool-status-{{cmid}}" class="h5 mb-3">{{#str}} status, mod_nextpool {{/str}}</h2>
+            <div class="d-flex flex-wrap align-items-center gap-4">
+                <ol class="mod_nextpool-steps list-unstyled mb-0{{#status.finished}} is-finished{{/status.finished}}">
+                    {{#status}}
+                        {{#steps}}
+                        <li class="mod_nextpool-step{{#done}} is-done{{/done}}">
+                            <span class="mod_nextpool-step-mark" aria-hidden="true">{{#done}}<i class="icon fa fa-check fa-fw m-0"></i>{{/done}}</span>
+                            <span>{{label}}</span>
+                            <span class="visually-hidden">({{#done}}{{#str}} status_done, mod_nextpool {{/str}}{{/done}}{{^done}}{{#str}} status_open, mod_nextpool {{/str}}{{/done}})</span>
+                        </li>
+                        {{/steps}}
+                    {{/status}}
+                    {{^status}}
+                        <li class="mod_nextpool-step">
+                            <span class="mod_nextpool-step-mark" aria-hidden="true"></span>
+                            <span>{{#str}} status_notstarted, mod_nextpool {{/str}}</span>
+                        </li>
+                    {{/status}}
+                </ol>
+                {{#status.grade}}
+                    <div class="mod_nextpool-grade d-flex align-items-center gap-2">
+                        <svg class="mod_nextpool-ring" viewBox="0 0 36 36" role="img" aria-label="{{label}}">
+                            <circle class="mod_nextpool-ring-track" cx="18" cy="18" r="15.9155" />
+                            <circle class="mod_nextpool-ring-value" cx="18" cy="18" r="15.9155" stroke-dasharray="{{percent}} 100" />
+                            <text x="18" y="18" dominant-baseline="central" text-anchor="middle" aria-hidden="true">{{percent}}%</text>
+                        </svg>
+                        <span aria-hidden="true">{{label}}</span>
+                    </div>
+                {{/status.grade}}
+            </div>
+        </section>
+
+        {{#viewversion}}
+            {{#changelog}}
+                <details class="mod_nextpool-changelog mb-3">
+                    <summary>{{#str}} changelog, mod_nextpool {{/str}}</summary>
+                    <div class="mt-2">{{{changelog}}}</div>
+                </details>
+            {{/changelog}}
+            {{#pending}}
+                <div class="alert alert-warning">
+                    {{#str}} pendingversion, mod_nextpool, {{versionnr}} {{/str}}
+                    <a href="{{url}}">{{#str}} reviewupdates, mod_nextpool {{/str}}</a>
+                </div>
+            {{/pending}}
+        {{/viewversion}}
+    {{/unavailable}}
+</div>
+{{^unavailable}}
+{{#window}}
+{{#js}}
+{{! The info page stays open while the content runs in its own window: offer a reload once a newer version is applied (U-23). }}
+require(['core/ajax', 'core/str'], function(Ajax, Str) {
+    var region = document.getElementById('mod_nextpool-newversion-{{cmid}}');
+    if (!region) {
+        return;
+    }
+    var shown = false;
+    var check = function() {
+        if (shown || document.visibilityState === 'hidden') {
+            return;
+        }
+        Ajax.call([{
+            methodname: 'mod_nextpool_get_applied_version',
+            args: {cmid: parseInt(region.dataset.cmid, 10)}
+        }])[0].then(function(result) {
+            if (shown || !result.versionkey || result.versionkey === region.dataset.versionkey) {
+                return null;
+            }
+            shown = true;
+            // Only people who may see the applied version read its number (M04.AC02, bug97).
+            return Str.get_strings([
+                {{#viewversion}}
+                {key: 'newversionavailable', component: 'mod_nextpool', param: result.versionnr},
+                {{/viewversion}}
+                {{^viewversion}}
+                {key: 'newversionavailable_noversion', component: 'mod_nextpool'},
+                {{/viewversion}}
+                {key: 'reload', component: 'mod_nextpool'}
+            ]).then(function(strings) {
+                var alert = document.createElement('div');
+                alert.className = 'alert alert-warning d-flex flex-wrap align-items-center gap-2';
+                var text = document.createElement('span');
+                text.textContent = strings[0];
+                var link = document.createElement('a');
+                link.className = 'btn btn-secondary';
+                link.href = '{{{viewurl}}}';
+                link.textContent = strings[1];
+                alert.append(text, link);
+                region.append(alert);
+                return null;
+            });
+        }).catch(function() {
+            // A failed check leaves the page as it is; the next return to the page tries again.
+            return null;
+        });
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+});
+{{/js}}
+{{/window}}
+{{/unavailable}}

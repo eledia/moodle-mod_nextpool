@@ -1,0 +1,7 @@
+{{!
+    @template mod_nextpool/scorm_player
+    Authorised runtime on its own per-launch origin.
+    Sandbox enforced by the content response CSP; frame navigation restricted by the parent response CSP.
+    Example context (json): {"url":"https://launch.content.example/player","title":"Learning content","backurl":"https://moodle.example/mod/nextpool/scorm_player.php?id=1","height":600,"isolated":true}
+}}
+{{> mod_nextpool/player }}
