@@ -45,6 +45,14 @@ class xapi extends \local_nextpool\local\content_type\base {
 
     #[\Override]
     public function get_preview(\stdClass $item, \stdClass $version, int $courseid): \local_nextpool\local\preview_result {
+        // A cmi5 package with several units: one chapter per unit (task230).
+        $manifest = package::extract($item, $version);
+        if ($manifest['format'] === package::FORMAT_CMI5 && count($manifest['structure']['units']) > 1) {
+            return new \local_nextpool\local\preview_result(
+                'chapters',
+                chapters: \mod_nextpool\local\preview\delivery::cmi5_chapters($item, $version, $courseid)
+            );
+        }
         return new \local_nextpool\local\preview_result(
             'frame',
             \mod_nextpool\local\preview\delivery::launch($item, $version, $courseid)->out(false)
@@ -55,9 +63,13 @@ class xapi extends \local_nextpool\local\content_type\base {
     public function place(\stdClass $item, \stdClass $version, \stdClass $course, int $section, array $options = []): int {
         global $CFG;
         require_once($CFG->dirroot . '/course/lib.php');
-        package::extract($item, $version);
+        $manifest = package::extract($item, $version);
 
         $rules = rules::normalise($options + rules::get_defaults());
+        // With cmi5, completion follows the moveOn rules of the package, not a rule of the teacher (q201).
+        if ($manifest['format'] === package::FORMAT_CMI5 && $rules['completionstatus'] !== '') {
+            $rules['completionstatus'] = rules::COMPLETION_CMI5;
+        }
         $tracking = !empty($course->enablecompletion);
         $moduleinfo = create_module((object) [
             'modulename' => $this->get_modname(),
@@ -93,12 +105,18 @@ class xapi extends \local_nextpool\local\content_type\base {
     #[\Override]
     public function read_upload_metadata(string $path, string $filename): array {
         $manifest = package::validate_file($path);
-        return ['title' => $manifest['title'] ?? '', 'description' => $manifest['description'] ?? ''];
+        $metadata = ['title' => $manifest['title'] ?? '', 'description' => $manifest['description'] ?? ''];
+        // Shown after the type on the upload page: "xAPI package (cmi5)" (q212).
+        if ($manifest['format'] === package::FORMAT_CMI5) {
+            $metadata['standard'] = '(cmi5)';
+        }
+        return $metadata;
     }
 
     #[\Override]
     public function get_file_extensions(): array {
-        return ['zip'];
+        // A cmi5 course structure may come alone, as cmi5.xml (q217).
+        return ['zip', 'xml'];
     }
 
     #[\Override]
@@ -127,8 +145,10 @@ class xapi extends \local_nextpool\local\content_type\base {
                 return null;
             }
         }
+        // A cmi5 package may change its structure or come from TinCan (q211): units are recognised by their ids.
+        $cmi5 = $current['format'] === package::FORMAT_CMI5 || $next['format'] === package::FORMAT_CMI5;
         // Statements of a different xAPI activity would no longer add up across versions.
-        if ($current['activityid'] !== $next['activityid']) {
+        if (!$cmi5 && $current['activityid'] !== $next['activityid']) {
             return get_string('noinplace_xapiactivity', 'mod_nextpool', (object) [
                 'from' => s($current['activityid']),
                 'to' => s($next['activityid']),
@@ -143,9 +163,37 @@ class xapi extends \local_nextpool\local\content_type\base {
             throw new \moodle_exception('error_wrongmodule', 'local_nextpool');
         }
         // The next launch reads the applied version of the placement; learner data stays (M01.AC06).
-        package::extract($item, $version);
+        $manifest = package::extract($item, $version);
+        self::follow_format((int) $cm->instance, $manifest['format']);
         rebuild_course_cache($cm->course, true);
         \core\event\course_module_updated::create_from_cm($cm, \context_module::instance($cm->id))->trigger();
+    }
+
+    /**
+     * Adjust the completion rule when a version switches between TinCan and cmi5 (q201, q211).
+     *
+     * A cmi5 version completes by the rules of the package; a TinCan version gets the site default back. A rule
+     * that is switched off stays off.
+     *
+     * @param int $instanceid Id of the nextpool record.
+     * @param string $format Format of the new version.
+     */
+    private static function follow_format(int $instanceid, string $format): void {
+        global $DB;
+        $current = (string) $DB->get_field('nextpool', 'completionstatus', ['id' => $instanceid], MUST_EXIST);
+        if ($current === '') {
+            return;
+        }
+        if ($format === package::FORMAT_CMI5) {
+            $wanted = rules::COMPLETION_CMI5;
+        } else if ($current === rules::COMPLETION_CMI5) {
+            $wanted = rules::get_defaults()['completionstatus'] ?: rules::COMPLETION_COMPLETEDORPASSED;
+        } else {
+            $wanted = $current;
+        }
+        if ($wanted !== $current) {
+            $DB->set_field('nextpool', 'completionstatus', $wanted, ['id' => $instanceid]);
+        }
     }
 
     #[\Override]

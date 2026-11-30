@@ -62,7 +62,36 @@ $PAGE->set_activity_record($nextpool);
 $PAGE->add_body_class('path-mod-nextpool');
 
 $status = \mod_nextpool\local\results::get_status((int) $USER->id, $cm, $nextpool);
-$page = new \mod_nextpool\output\view_page($cm, $nextpool, launcher::get_target((int) $cm->id), $status);
+// A cmi5 package: its units, or the window and server of its only unit (M09, task228).
+$cmi5 = null;
+$structure = \mod_nextpool\local\cmi5\satisfaction::get_structure((int) $cm->id);
+if ($structure !== null) {
+    if (count($structure['units']) > 1) {
+        $evaluation = \mod_nextpool\local\cmi5\satisfaction::evaluate(
+            (int) $USER->id,
+            (int) $cm->id,
+            (string) $nextpool->grademethod,
+            $structure
+        );
+        $units = new \mod_nextpool\output\cmi5_units(
+            $cm,
+            $structure,
+            $evaluation->units,
+            (string) $nextpool->display,
+            optional_param('block', '', PARAM_ALPHANUM),
+            optional_param('page', 0, PARAM_INT)
+        );
+        // Exported before the page header: the core renderer of the page, not the bootstrap $OUTPUT.
+        $cmi5 = ['units' => $units->export_for_template($PAGE->get_renderer('core'))];
+    } else {
+        $unit = $structure['units'][0];
+        $cmi5 = ['unit' => [
+            'window' => \mod_nextpool\local\cmi5\launcher::opens_window($unit, (string) $nextpool->display),
+            'host' => $unit['external'] ? \mod_nextpool\local\cmi5\external_hosts::get_host($unit['url']) : null,
+        ]];
+    }
+}
+$page = new \mod_nextpool\output\view_page($cm, $nextpool, launcher::get_target((int) $cm->id), $status, $cmi5);
 
 echo $OUTPUT->header();
 // Progress of the learners for people who may see it (M07, p109-e); outside view_page to keep it separate.

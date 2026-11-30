@@ -85,7 +85,8 @@ final class learner_state {
      *     latest launch statement, null if not started), completed (bool), result (RESULT_* constant),
      *     failedattempts (int, see results::evaluate()), score (0-100 by the grade rule of the activity, null
      *     without score), progress (0-100, null if unknown), attempts (int), duration (seconds), versionnr (int,
-     *     null if unknown) and lastaccess (unix time, null if unknown).
+     *     null if unknown), lastaccess (unix time, null if unknown) and units (cmi5: evaluated units by hash, see
+     *     cmi5\satisfaction::evaluate(); null for TinCan).
      */
     public static function for_cm(\cm_info $cm, array $userids): array {
         global $DB;
@@ -96,13 +97,23 @@ final class learner_state {
         $userids = array_values(array_unique(array_map('intval', $userids)));
         sort($userids);
         $cmid = (int) $cm->id;
+        // A cmi5 package: completed means every unit met its rule, the score is the average of the units (M09, task229).
+        $structure = cmi5\satisfaction::get_structure($cmid);
         $states = [];
         foreach (array_chunk($userids, self::CHUNK) as $chunk) {
             $results = api::get_launch_results_for_cm($cmid, $chunk, results::RESULT_VERBS);
             $activity = api::get_launch_activity($cmid, $chunk);
             $progress = api::get_progress_for_cm($cmid, $chunk);
             foreach ($chunk as $userid) {
-                $evaluation = results::evaluate($results[$userid] ?? [], (string) $nextpool->grademethod);
+                $evaluation = $structure === null
+                    ? results::evaluate($results[$userid] ?? [], (string) $nextpool->grademethod)
+                    : cmi5\satisfaction::evaluate(
+                        $userid,
+                        $cmid,
+                        (string) $nextpool->grademethod,
+                        $structure,
+                        $results[$userid] ?? []
+                    );
                 $steps = $activity[$userid] ?? null;
                 $aggregate = $progress[$userid] ?? null;
                 $result = self::RESULT_NONE;
@@ -125,6 +136,8 @@ final class learner_state {
                     'duration' => $aggregate ? $aggregate->duration : 0,
                     'versionnr' => $aggregate?->versionnr,
                     'lastaccess' => $aggregate?->lastaccess,
+                    // The cmi5 units by hash (started, completed, passed, failed, score, satisfied); null for TinCan.
+                    'units' => $evaluation->units ?? null,
                 ];
             }
         }

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<!-- Minimal cmi5 assignable unit for the mod_nextpool tests (M09, task228). Written for this repository, GPL v3 or later. -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Nextpool cmi5 fixture unit</title>
+</head>
+<body>
+    <main>
+        <h1>Nextpool cmi5 fixture unit</h1>
+        <p>Fetch the credential, read the launch data and report to the learning record store (cmi5 8, 10).</p>
+        <button type="button" data-verb="completed">Report completed</button>
+        <button type="button" data-verb="passed" data-score="0.9">Report passed with 90 %</button>
+        <button type="button" data-verb="terminated">Exit the unit</button>
+        <p id="status" role="status">Loading</p>
+    </main>
+    <script>
+        // cmi5 launch parameters: endpoint, fetch, actor, registration, activityId (cmi5 8.1).
+        const params = new URLSearchParams(window.location.search);
+        const endpoint = (params.get('endpoint') || '').replace(/\/?$/, '/');
+        const actor = JSON.parse(params.get('actor') || '{}');
+        const registration = params.get('registration');
+        const activityId = params.get('activityId');
+        const status = document.getElementById('status');
+        const started = Date.now();
+        let auth = null;
+        let launchData = null;
+        let clock = Date.now();
+
+        // Not every sandboxed frame offers crypto.randomUUID.
+        const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+            const r = Math.random() * 16 | 0;
+            return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+        const headers = () => ({'Authorization': auth, 'X-Experience-API-Version': '1.0.3', 'Content-Type': 'application/json'});
+        const duration = () => 'PT' + Math.max(1, Math.round((Date.now() - started) / 1000)) + 'S';
+
+        const send = async(verb, result) => {
+            const context = JSON.parse(JSON.stringify(launchData.contextTemplate));
+            context.registration = registration;
+            context.contextActivities = context.contextActivities || {};
+            const category = [{id: 'https://w3id.org/xapi/cmi5/context/categories/cmi5'}];
+            if (result && ('success' in result || 'completion' in result)) {
+                category.push({id: 'https://w3id.org/xapi/cmi5/context/categories/moveon'});
+            }
+            context.contextActivities.category = category;
+            clock = Math.max(clock + 1000, Date.now());
+            const statement = {
+                id: uuid(),
+                actor: actor,
+                verb: {id: 'http://adlnet.gov/expapi/verbs/' + verb, display: {'en-US': verb}},
+                object: {objectType: 'Activity', id: activityId},
+                context: context,
+                timestamp: new Date(clock).toISOString()
+            };
+            if (result) {
+                statement.result = result;
+            }
+            const response = await fetch(endpoint + 'statements', {method: 'POST', headers: headers(), body: JSON.stringify(statement)});
+            if (!response.ok) {
+                throw new Error(verb + ': ' + response.status + ' ' + await response.text());
+            }
+        };
+
+        const start = async() => {
+            const fetched = await (await fetch(params.get('fetch'), {method: 'POST'})).json();
+            auth = 'Basic ' + fetched['auth-token'];
+            const query = new URLSearchParams({
+                stateId: 'LMS.LaunchData',
+                activityId: activityId,
+                agent: JSON.stringify(actor),
+                registration: registration
+            });
+            launchData = await (await fetch(endpoint + 'activities/state?' + query, {headers: headers()})).json();
+            await send('initialized');
+            status.textContent = 'Ready in ' + launchData.launchMode + ' mode';
+        };
+
+        document.querySelectorAll('button[data-verb]').forEach(button => {
+            button.addEventListener('click', async() => {
+                const verb = button.dataset.verb;
+                try {
+                    if (verb === 'completed') {
+                        await send('completed', {completion: true, duration: duration()});
+                    } else if (verb === 'passed') {
+                        const score = Number(button.dataset.score);
+                        await send('passed', {success: true, score: {scaled: score}, duration: duration()});
+                    } else {
+                        await send('terminated', {duration: duration()});
+                        status.textContent = 'Sent terminated';
+                        // Short delay before the return, so that a test can leave the frame first.
+                        if (launchData.returnURL) {
+                            window.setTimeout(() => {
+                                window.location.href = launchData.returnURL;
+                            }, 2000);
+                        }
+                        return;
+                    }
+                    status.textContent = 'Sent ' + verb;
+                } catch (error) {
+                    status.textContent = 'Error: ' + error.message;
+                }
+            });
+        });
+        start().catch(error => {
+            status.textContent = 'Error: ' + error.message;
+        });
+    </script>
+</body>
+</html>

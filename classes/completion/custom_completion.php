@@ -37,7 +37,8 @@ class custom_completion extends activity_custom_completion {
             return $completed ? COMPLETION_COMPLETE : COMPLETION_INCOMPLETE;
         }
         $status = (string) ($this->cm->customdata['customcompletionrules']['completionstatus'] ?? '');
-        $evaluation = results::get($this->userid, (int) $this->cm->id, rules::GRADE_HIGHEST);
+        // The rule tells a cmi5 activity apart, so a TinCan activity needs no lookup of its package.
+        $evaluation = results::get($this->userid, (int) $this->cm->id, rules::GRADE_HIGHEST, $status === rules::COMPLETION_CMI5);
         if (results::meets_rule($evaluation, $status)) {
             return COMPLETION_COMPLETE;
         }

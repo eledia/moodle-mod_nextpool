@@ -28,6 +28,8 @@
     * description, duration - Formatted catalogue description and expected learning time
     * launchurl, cmid, sesskey - Target of the start form
     * window - Whether the content opens in a new window
+    * cmi5units - Learning units of a cmi5 package with several units (mod_nextpool/cmi5_units) or null
+    * externalhost - Server of the only unit of a cmi5 package, if it is external (q215), or null
     * status - Own progress: steps (label, done), finished, grade (text, percent, label) or null; null if not started
     * allrightsreserved - {icon (HTML), label} for "All rights reserved", also without a licence; null otherwise
     * license, licenseurl - Name (formatted HTML) and link of another licence, a tag without the © (task169)
@@ -45,6 +47,8 @@
         "cmid": 5,
         "sesskey": "abc",
         "window": false,
+        "cmi5units": null,
+        "externalhost": null,
         "status": {
             "steps": [{"label": "Started", "done": true}, {"label": "Completed", "done": true}],
             "finished": true,
@@ -79,6 +83,7 @@
             <div id="mod_nextpool-newversion-{{cmid}}" role="status" data-cmid="{{cmid}}" data-versionkey="{{appliedversionkey}}"></div>
         {{/window}}
         <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+            {{^cmi5units}}
             <form method="post" action="{{launchurl}}" class="me-2"{{#window}} target="_blank"{{/window}}>
                 <input type="hidden" name="id" value="{{cmid}}">
                 <input type="hidden" name="sesskey" value="{{sesskey}}">
@@ -87,6 +92,7 @@
                     {{^window}}<i class="icon fa fa-play fa-fw" aria-hidden="true"></i>{{#str}} launch, mod_nextpool {{/str}}{{/window}}
                 </button>
             </form>
+            {{/cmi5units}}
             <ul class="list-inline d-flex flex-wrap gap-2 mb-0" aria-label="{{#str}} contentinfo, mod_nextpool {{/str}}">
                 {{#allrightsreserved}}
                 <li><span class="mod_nextpool-licenseicon d-inline-flex align-items-center text-secondary" tabindex="0" data-bs-toggle="tooltip" title="{{label}}">{{{icon}}}<span class="visually-hidden">{{label}}</span></span></li>
@@ -105,10 +111,16 @@
                 </li>
                 {{/viewversion}}
             </ul>
+            {{^cmi5units}}
             {{#window}}
                 <p id="mod_nextpool-windowhint-{{cmid}}" class="w-100 mb-0 small text-muted">{{#str}} windowhint, mod_nextpool {{/str}}</p>
             {{/window}}
+            {{#externalhost}}
+                <p class="w-100 mb-0 small text-muted">{{#str}} cmi5unit_host, mod_nextpool, {{externalhost}} {{/str}}</p>
+            {{/externalhost}}
+            {{/cmi5units}}
         </div>
+        {{#cmi5units}}{{> mod_nextpool/cmi5_units }}{{/cmi5units}}
 
         {{#description}}<div class="mb-3">{{{description}}}</div>{{/description}}
         {{#duration}}<p class="mb-4"><span class="fw-semibold">{{#str}} duration, local_nextpool {{/str}}:</span> {{duration}}</p>{{/duration}}

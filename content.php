@@ -17,7 +17,7 @@
 /**
  * Deliver the files of a launched xAPI package (plan §5.3).
  *
- * URL: content.php/<cmid>/<launch key>/<path in the package>. Works without a Moodle session:
+ * URL: content.php/<cmid>/<launch key or cmi5 session key>/<path in the package>. Works without a Moodle session:
  * the package runs in an opaque origin (CSP sandbox) and sends no cookies. Files are delivered
  * only while the launch credential is active and belongs to the course module, checked on every
  * request. Browsers may cache the files privately for a year (bug46): the URL holds the launch key,
@@ -39,7 +39,8 @@ use mod_nextpool\local\launcher;
 
 $parts = explode('/', ltrim(get_file_argument(), '/'), 3);
 $file = null;
-if (count($parts) === 3 && ctype_digit($parts[0]) && preg_match('/^[0-9a-f]{32}$/', $parts[1])) {
+// The second part is the key of a TinCan launch credential, or s + the id of a cmi5 session (p220-k).
+if (count($parts) === 3 && ctype_digit($parts[0]) && preg_match('/^s?[0-9a-f]{32}$/', $parts[1])) {
     try {
         $file = launcher::find_file((int) $parts[0], $parts[1], $parts[2]);
     } catch (moodle_exception $e) {

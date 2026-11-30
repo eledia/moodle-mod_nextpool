@@ -100,6 +100,88 @@ class mod_nextpool_generator extends testing_module_generator {
     }
 
     /**
+     * cmi5.xml for test packages (M09).
+     *
+     * Each unit: id, url (default index.html), moveOn, masteryScore, launchMethod, block (id of the enclosing block,
+     * top-level blocks only), title (lang => text). Blocks are created in the order their ids first appear.
+     *
+     * @param array|null $units Units; null for one unit "index.html" with moveOn CompletedAndPassed and mastery 0.8.
+     * @param array $titles Course title by language.
+     * @param string $courseid Publisher id of the course.
+     * @return string
+     */
+    public function create_cmi5_manifest(
+        ?array $units = null,
+        array $titles = ['en-US' => 'Nextpool cmi5 fixture'],
+        string $courseid = 'https://example.com/cmi5/course'
+    ): string {
+        $units = $units ?? [[
+            'id' => 'https://example.com/cmi5/au/1',
+            'moveOn' => 'CompletedAndPassed',
+            'masteryScore' => '0.8',
+        ]];
+        $text = function (string $element, array $texts): string {
+            $xml = '<' . $element . '>';
+            foreach ($texts as $lang => $value) {
+                $xml .= '<langstring lang="' . s($lang) . '">' . s($value) . '</langstring>';
+            }
+            return $xml . '</' . $element . '>';
+        };
+        $unitxml = function (array $unit) use ($text): string {
+            $attributes = ' id="' . s($unit['id']) . '"';
+            foreach (['moveOn', 'masteryScore', 'launchMethod'] as $name) {
+                if (isset($unit[$name])) {
+                    $attributes .= ' ' . $name . '="' . s($unit[$name]) . '"';
+                }
+            }
+            $title = $unit['title'] ?? ['en-US' => 'Unit ' . basename($unit['id'])];
+            return '<au' . $attributes . '>' . $text('title', $title) . $text('description', $title)
+                . '<url>' . s($unit['url'] ?? 'index.html') . '</url>'
+                . (isset($unit['launchParameters'])
+                    ? '<launchParameters>' . s($unit['launchParameters']) . '</launchParameters>' : '')
+                . '</au>';
+        };
+        $body = '';
+        $blocks = [];
+        foreach ($units as $unit) {
+            if (empty($unit['block'])) {
+                $body .= $unitxml($unit);
+                continue;
+            }
+            if (!isset($blocks[$unit['block']])) {
+                $blocks[$unit['block']] = '';
+                $body .= '{{block:' . $unit['block'] . '}}';
+            }
+            $blocks[$unit['block']] .= $unitxml($unit);
+        }
+        foreach ($blocks as $id => $content) {
+            $block = '<block id="' . s($id) . '">' . $text('title', ['en-US' => 'Block ' . basename($id)])
+                . $text('description', ['en-US' => 'Block ' . basename($id)]) . $content . '</block>';
+            $body = str_replace('{{block:' . $id . '}}', $block, $body);
+        }
+        return '<?xml version="1.0" encoding="utf-8"?>'
+            . '<courseStructure xmlns="https://w3id.org/xapi/profiles/cmi5/v1/CourseStructure.xsd">'
+            . '<course id="' . s($courseid) . '">' . $text('title', $titles) . $text('description', $titles) . '</course>'
+            . $body . '</courseStructure>';
+    }
+
+    /**
+     * cmi5 test package: the fixture package with the cmi5 fixture unit as index.html, cmi5.xml instead of tincan.xml.
+     *
+     * @param string|null $manifest cmi5.xml; null for create_cmi5_manifest().
+     * @param array $files Further changes, see create_package().
+     * @return string ZIP bytes.
+     */
+    public function create_cmi5_package(?string $manifest = null, array $files = []): string {
+        global $CFG;
+        return $this->create_package($files + [
+            'tincan.xml' => null,
+            'cmi5.xml' => $manifest ?? $this->create_cmi5_manifest(),
+            'index.html' => file_get_contents($CFG->dirroot . '/mod/nextpool/tests/fixtures/cmi5/index.html'),
+        ]);
+    }
+
+    /**
      * Published catalogue item of type xapi with the fixture package as version 1.
      *
      * @param array $record Item fields.
@@ -110,6 +192,20 @@ class mod_nextpool_generator extends testing_module_generator {
         /** @var \local_nextpool_generator $catalogue */
         $catalogue = \testing_util::get_data_generator()->get_plugin_generator('local_nextpool');
         return $catalogue->create_published_item(['type' => 'xapi'] + $record, $this->create_package($files), 'package.zip');
+    }
+
+    /**
+     * Published catalogue item of type xapi with a cmi5 package (or a course structure alone) as version 1.
+     *
+     * @param array $record Item fields.
+     * @param string|null $content ZIP or cmi5.xml bytes; null for create_cmi5_package().
+     * @param string $filename File name of the version.
+     * @return stdClass The item.
+     */
+    public function create_cmi5_item(array $record = [], ?string $content = null, string $filename = 'package.zip'): stdClass {
+        /** @var \local_nextpool_generator $catalogue */
+        $catalogue = \testing_util::get_data_generator()->get_plugin_generator('local_nextpool');
+        return $catalogue->create_published_item(['type' => 'xapi'] + $record, $content ?? $this->create_cmi5_package(), $filename);
     }
 
     /**
@@ -173,6 +269,58 @@ class mod_nextpool_generator extends testing_module_generator {
             ['credential' => $credential, 'restrictuserid' => (int) $credential->userid]
         );
         return $id;
+    }
+
+    /**
+     * Launch a cmi5 unit, fetch its credential and send one session: initialized, the given results, terminated (M09).
+     *
+     * @param \cm_info $cm Activity.
+     * @param int $userid Learner.
+     * @param string $unitid Publisher id of the unit.
+     * @param array $results Verb (completed, passed, failed) => scaled score or null.
+     * @return \stdClass The launch, see mod_nextpool\local\cmi5\launcher::start().
+     */
+    public function send_cmi5_session(\cm_info $cm, int $userid, string $unitid, array $results): \stdClass {
+        static $tick = 0;
+        $launch = \mod_nextpool\local\cmi5\launcher::start($cm, $userid, \mod_nextpool\local\cmi5\course_structure::hash($unitid));
+        $fetch = (string) $launch->url->get_param('fetch');
+        $code = substr($fetch, strrpos($fetch, '/') + 1);
+        $auth = 'Basic ' . \local_eledia_lrs\local\endpoint\fetch::handle('POST', '/' . $code)->decoded()['auth-token'];
+        $statements = [];
+        foreach (array_merge(['initialized' => null], $results, ['terminated' => null]) as $verb => $scaled) {
+            $tick++;
+            $category = [['id' => 'https://w3id.org/xapi/cmi5/context/categories/cmi5']];
+            $result = match ($verb) {
+                'completed' => ['completion' => true, 'duration' => 'PT10S'],
+                'passed', 'failed' => ['success' => $verb === 'passed', 'duration' => 'PT10S']
+                    + ($scaled === null ? [] : ['score' => ['scaled' => $scaled]]),
+                'terminated' => ['duration' => 'PT20S'],
+                default => null,
+            };
+            if (isset($result['success']) || isset($result['completion'])) {
+                $category[] = ['id' => 'https://w3id.org/xapi/cmi5/context/categories/moveon'];
+            }
+            $statements[] = [
+                'id' => \core\uuid::generate(),
+                'actor' => json_decode($launch->url->get_param('actor'), true),
+                'verb' => ['id' => 'http://adlnet.gov/expapi/verbs/' . $verb],
+                'object' => ['id' => $launch->url->get_param('activityId')],
+                'context' => [
+                    'registration' => $launch->url->get_param('registration'),
+                    'contextActivities' => ['category' => $category],
+                    'extensions' => ['https://w3id.org/xapi/cmi5/context/extensions/sessionid' => $launch->session],
+                ],
+                'timestamp' => gmdate('Y-m-d\TH:i:s', time() + $tick) . 'Z',
+            ] + ($result === null ? [] : ['result' => $result]);
+        }
+        $headers = ['X-Experience-API-Version' => '1.0.3', 'Content-Type' => 'application/json', 'Authorization' => $auth];
+        $response = \local_eledia_lrs\local\endpoint\controller::handle(
+            new \local_eledia_lrs\local\endpoint\request('POST', '/statements', [], $headers, json_encode($statements))
+        );
+        if ($response->status !== 200) {
+            throw new \coding_exception('cmi5 statements rejected: ' . $response->body);
+        }
+        return $launch;
     }
 
     /**

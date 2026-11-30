@@ -4,7 +4,47 @@ All notable changes to Nextpool (`mod_nextpool`) are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0-dev] — unreleased (version 2026111570, MATURITY_ALPHA)
+## [Unreleased] (version 2026112901)
+
+### Added — cmi5 packages, course structure (M09, task225)
+- `cmi5.xml` in the top folder of a ZIP makes it a cmi5 package, also next to `tincan.xml` (q213); a course structure
+  file alone is accepted when every unit address is absolute (q217). The structure is checked against the cmi5
+  schema (shipped in `thirdparty/cmi5`), ids must be unique, relative unit files must exist.
+- External units only for https addresses on the new setting "Allowed addresses for external cmi5 units" (q207).
+- Titles and descriptions keep all languages; shown in the user's language, else the first (q218).
+- Parsed structures are cached per version (cache `cmi5manifest`).
+
+### Added — cmi5 launch (M09, task226)
+- `launch.php?au=<unit>` starts an assignable unit: the LRS abandons the open session of the learner in the activity,
+  writes `LMS.LaunchData` and `launched`; the launch URL carries endpoint, fetch, actor, registration and activityId,
+  but no credential (adr34). Learners launch in Normal mode, people without "attempt" in Browse mode (q203).
+- Units in the package are delivered by `content.php` under the session key; external units start from their own
+  address after the address list was checked again, else learners see that the unit is unavailable (q216).
+- Units with launchMethod OwnWindow open in a new window. `return.php` brings the learner back to the activity (q208).
+
+### Added — cmi5 completion and grade (M09, task227)
+- New completion rule "cmi5": complete when every unit meets its moveOn rule (Passed, Completed, CompletedAndPassed,
+  CompletedOrPassed, NotApplicable). Placing or updating to a cmi5 version sets it; the activity settings show the
+  rules as text and cannot change them (q201). A switch back to TinCan restores the site default (q211).
+- NotApplicable counts once the learner launched that unit in Normal mode, or any unit if all are NotApplicable (q202).
+- The platform records `satisfied` once per block and for the course (cmi5 9.3.9).
+- Grade: average of the units' scores, each by the grade rule of the activity (q200).
+
+### Added — cmi5 activity page, reporting, preview, upload, privacy (M09, task228–task232)
+- The activity page lists the learning units of a package with several units in its outline, each with its state,
+  score, start button, a new-window hint and the server of external units (q215). Above 200 units, blocks get pages
+  of at most 100 items.
+- Progress overview, attempts view (state per unit), statistics and Care use the cmi5 evaluation.
+- Catalogue preview of cmi5 packages in Browse mode, one chapter per unit; nothing is stored.
+- "Upload content" and the catalogue accept cmi5 packages and course structure files (`.xml`), shown as
+  "xAPI package (cmi5)" (q212).
+- Privacy: external cmi5 units are declared as an external location.
+
+## [2.1.0] — 2026-11-26 (version 2026111571, MATURITY_ALPHA)
+
+### Changed — Marketplace review (MMRT-309)
+- Full Moodle GPL boilerplate header with `@copyright` and `@license` in `scorm/adapter.js`, `scorm/runtime.js`,
+  `templates/scorm_player.mustache` and `templates/scorm_runtime.mustache`.
 
 ### Changed — repository layout (eLeDia), Moodle 5.1 or later
 - The plugin now lives in `public/mod/nextpool/` of the Nextpool repository, as the eLeDia repository layout requires;

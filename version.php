@@ -25,12 +25,13 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_nextpool';
-$plugin->version   = 2026111570;
+$plugin->version   = 2026112901;
 $plugin->requires  = 2025100600;      // Moodle 5.1 or later (adr10, public/ layout).
 $plugin->supported = [501, 502];
 $plugin->maturity  = MATURITY_ALPHA;  // Bump to MATURITY_STABLE before Directory submission.
-$plugin->release   = '2.1.0-dev';
+$plugin->release   = '2.1.0';
 $plugin->dependencies = [
     'local_nextpool' => 2026111591,
-    'local_eledia_lrs' => 2026111520,
+    // The cmi5 sessions, fetch URL and statement rules of the LRS (M09, adr34).
+    'local_eledia_lrs' => 2026112901,
 ];

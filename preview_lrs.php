@@ -41,7 +41,7 @@ $input = fopen('php://input', 'rb');
 $body = stream_get_contents($input, receiver::MAX_BODY + 1);
 fclose($input);
 $params = [];
-foreach (['statementId', 'voidedStatementId', 'stateId', 'activityId', 'agent'] as $name) {
+foreach (['statementId', 'voidedStatementId', 'stateId', 'activityId', 'agent', 'registration', 'profileId'] as $name) {
     $value = optional_param($name, null, PARAM_RAW);
     if ($value !== null) {
         $params[$name] = $value;
@@ -52,7 +52,11 @@ foreach (['statementId', 'voidedStatementId', 'stateId', 'activityId', 'agent'] 
     $parts[1],
     $params,
     $body,
-    $_SERVER['HTTP_X_EXPERIENCE_API_VERSION'] ?? ''
+    $_SERVER['HTTP_X_EXPERIENCE_API_VERSION'] ?? '',
+    function (string $activityid) use ($parts): ?array {
+        [$item, $version] = delivery::resolve($parts[0]) ?? [null, null];
+        return $item ? delivery::cmi5_launch_data($item, $version, $activityid) : null;
+    }
 );
 http_response_code($status);
 foreach ($headers as $name => $value) {

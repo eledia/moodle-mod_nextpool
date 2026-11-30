@@ -28,6 +28,8 @@ require_once($CFG->dirroot . '/course/moodleform_mod.php');
 
 use local_nextpool\local\direct_upload;
 use mod_nextpool\local\add_choice;
+use mod_nextpool\local\cmi5\course_structure;
+use mod_nextpool\local\cmi5\satisfaction;
 use mod_nextpool\local\rules;
 use mod_nextpool\local\upload;
 
@@ -182,7 +184,7 @@ class mod_nextpool_mod_form extends moodleform_mod {
         ));
         $maxbytes = get_user_max_upload_file_size($this->context, $CFG->maxbytes, (int) $this->get_course()->maxbytes);
         $mform->addElement('filepicker', 'newpackage', get_string('newpackage', 'mod_nextpool'), null, [
-            'accepted_types' => ['.zip'],
+            'accepted_types' => ['.zip', '.xml'],
             'maxbytes' => $maxbytes,
         ]);
         $mform->addHelpButton('newpackage', 'newpackage', 'mod_nextpool');
@@ -235,6 +237,16 @@ class mod_nextpool_mod_form extends moodleform_mod {
         $rule = 'completionstatus' . $suffix;
         $group = 'completionstatusgroup' . $suffix;
         $label = get_string('completionstatus', 'mod_nextpool');
+        $structure = $this->get_cmi5_structure();
+        if ($structure !== null) {
+            // With cmi5, the rule comes from the package and cannot be changed here (q201, M09.AC09).
+            $mform->addGroup([
+                $mform->createElement('checkbox', $enabled, '', get_string('completionstatusenabled', 'mod_nextpool')),
+                $mform->createElement('static', $rule . 'info', '', s(course_structure::rules_summary($structure))),
+            ], $group, $label, ' ', false);
+            $mform->addHelpButton($group, 'completionstatus_cmi5', 'mod_nextpool');
+            return [$group];
+        }
         $mform->addGroup([
             $mform->createElement('checkbox', $enabled, '', get_string('completionstatusenabled', 'mod_nextpool')),
             $mform->createElement('select', $rule, $label, rules::get_completion_menu()),
@@ -242,6 +254,18 @@ class mod_nextpool_mod_form extends moodleform_mod {
         $mform->addHelpButton($group, 'completionstatus', 'mod_nextpool');
         $mform->disabledIf($rule, $enabled, 'notchecked');
         return [$group];
+    }
+
+    /**
+     * Course structure of the applied version if the activity plays a cmi5 package (M09).
+     *
+     * @return array|null Null when adding, for TinCan or without content.
+     */
+    private function get_cmi5_structure(): ?array {
+        if (empty($this->_cm)) {
+            return null;
+        }
+        return satisfaction::get_structure((int) $this->_cm->id);
     }
 
     #[\Override]
@@ -273,8 +297,9 @@ class mod_nextpool_mod_form extends moodleform_mod {
         }
         $automatic = isset($data->{'completion' . $suffix})
             && (int) $data->{'completion' . $suffix} === COMPLETION_TRACKING_AUTOMATIC;
-        $data->completionstatus = $automatic && !empty($data->{'completionstatusenabled' . $suffix})
-            ? (string) $data->{'completionstatus' . $suffix} : '';
+        $rule = $this->get_cmi5_structure() !== null
+            ? rules::COMPLETION_CMI5 : (string) ($data->{'completionstatus' . $suffix} ?? '');
+        $data->completionstatus = $automatic && !empty($data->{'completionstatusenabled' . $suffix}) ? $rule : '';
     }
 
     #[\Override]

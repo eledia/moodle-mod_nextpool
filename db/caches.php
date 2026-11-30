@@ -36,4 +36,13 @@ $definitions = [
         'staticaccelerationsize' => 50,
         'ttl' => 600,
     ],
+    // Parsed cmi5 course structure of a version (p220-j). Versions do not change, so entries stay valid;
+    // the content is re-read from the unpacked cmi5.xml when the cache is empty.
+    'cmi5manifest' => [
+        'mode' => cache_store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'simpledata' => false,
+        'staticacceleration' => true,
+        'staticaccelerationsize' => 10,
+    ],
 ];

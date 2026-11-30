@@ -30,6 +30,16 @@ Unter den Schaltflächen stehen die Beschreibung des Inhalts und, sofern im Kata
 
 ![Aktivität Nextpool mit Abschlussvoraussetzung, Schaltfläche Starten, Lizenz, Version und eigenem Stand.](screenshots/de/01-aktivitaet.png)
 
+### Inhalte mit mehreren Lerneinheiten (cmi5)
+
+Manche Inhalte bestehen aus mehreren Lerneinheiten. Das sind Pakete im Format cmi5, einer Variante von xAPI mit festen Regeln für Start und Abschluss. Die Seite der Aktivität zeigt dann unter „Lerneinheiten“ alle Einheiten in der Gliederung des Pakets. Bei jeder Einheit steht, ob sie „Nicht begonnen“, „Begonnen“ oder „Erledigt“ ist, und gegebenenfalls Ihre Punktzahl. Mit der Schaltfläche „Starten“ neben einer Einheit beginnen Sie genau diese.
+
+Es ist immer nur eine Lerneinheit einer Aktivität gleichzeitig geöffnet. Starten Sie eine andere Einheit, während eine noch läuft, gilt die erste als abgebrochen. Was sie bis dahin gemeldet hat, bleibt erhalten. Die Aktivität ist abgeschlossen, wenn jede Lerneinheit die Regel erfüllt, die das Paket für sie vorgibt, zum Beispiel „abgeschlossen und bestanden“.
+
+Manche Einheiten öffnen sich in einem neuen Fenster, weil das Paket es so verlangt. Das steht dann unter der Einheit. Wird eine Einheit von einem anderen Server geladen, steht unter ihr „Wird geladen von“ mit dem Namen des Servers. Beenden Sie eine Einheit über ihre eigene Schaltfläche zum Verlassen, kehren Sie zur Seite der Aktivität zurück.
+
+Bei sehr großen Paketen mit mehr als 200 Lerneinheiten zeigt die Seite zuerst die Abschnitte des Pakets. Ein Klick auf einen Abschnitt öffnet dessen Lerneinheiten.
+
 ### Wie lange ein Start gilt
 
 Beim Start erhält der Inhalt eine persönliche Berechtigung, mit der er Ihre Ergebnisse speichern darf. Sie gilt nur für diese Aktivität und endet, sobald Sie sich abmelden, auch wenn Sie sich auf einem anderen Gerät abmelden. Spätestens endet sie nach der Dauer, die Ihr Admin-Team eingestellt hat, standardmäßig nach 2 Stunden. Lädt ein Inhalt nach einer längeren Pause nicht weiter, starten Sie die Aktivität einfach neu. Ihr bisheriger Stand bleibt erhalten, sofern der Inhalt ihn speichert.
@@ -151,7 +161,7 @@ Ein Strich bedeutet, dass kein Wert vorliegt: Die Person hat noch nicht begonnen
 
 ## Pakete vorbereiten (Katalogredaktion)
 
-Nextpool spielt TinCan-Pakete ab. So heißt der xAPI-Export in den meisten Autorenwerkzeugen („Tin Can API“ oder „xAPI“). Im Katalog bekommt der Eintrag den Inhaltstyp „xAPI-Paket“.
+Nextpool spielt TinCan-Pakete und cmi5-Pakete ab. TinCan heißt der xAPI-Export in den meisten Autorenwerkzeugen („Tin Can API“ oder „xAPI“); cmi5 ist eine Variante mit festen Regeln für Start und Abschluss, die viele Werkzeuge ebenfalls anbieten. In beiden Fällen bekommt der Eintrag im Katalog den Inhaltstyp „xAPI-Paket“; beim Hochladen zeigt die Prüfung „xAPI-Paket (cmi5)“ an.
 
 - Das Paket ist eine ZIP-Datei mit `tincan.xml` im obersten Ordner. Darin beschreibt genau eine Aktivität eine Startdatei, zum Beispiel `index.html` oder `story.html`. Weitere Aktivitäten ohne Startdatei, etwa Fragen oder Lernziele, sind erlaubt.
 - Die Startdatei liegt im Paket und ist relativ angegeben, also ohne `/` am Anfang, ohne `..` und ohne `https://`. Auch alle anderen Dateien müssen im Paket bleiben.
@@ -159,6 +169,16 @@ Nextpool spielt TinCan-Pakete ab. So heißt der xAPI-Export in den meisten Autor
 - Das entpackte Paket darf nicht größer sein als die maximale Uploadgröße der Website. Ist dort „Server-Limit“ eingestellt, gilt stattdessen die Einstellung „Größtes entpacktes Paket (MB)“, standardmäßig 500 MB.
 - Pakete, die Trainer/innen in einem Kurs hochladen, prüft Nextpool nach denselben Regeln wie einen Import aus dem Speicherort. Ein ungültiges Paket wird mit Grund abgelehnt und nie eine Version.
 - Ändert eine neue Version die Aktivitäts-ID in `tincan.xml`, übernehmen Kurse sie nicht automatisch, weil die Ergebnisse sonst zu einer anderen Aktivität gehörten. Behalten Sie die ID deshalb bei, wenn Sie ein Paket überarbeiten.
+
+Für cmi5-Pakete gilt zusätzlich:
+
+- Das Paket ist eine ZIP-Datei mit `cmi5.xml` im obersten Ordner. Enthält es außerdem `tincan.xml`, gilt es als cmi5-Paket.
+- `cmi5.xml` muss dem Schema der cmi5-Kursstruktur entsprechen. Jede Kennung darf nur einmal vorkommen, und jede Lerneinheit mit relativer Adresse braucht ihre Startdatei im Paket.
+- Die Abschlussregel jeder Lerneinheit kommt aus dem Paket („moveOn“). Trainer/innen sehen sie in den Einstellungen der Aktivität, können sie dort aber nicht ändern. Fehlt die Regel, gilt eine Einheit als erledigt, sobald die Person sie gestartet hat.
+- Lerneinheiten, die auf einem anderen Server liegen, nimmt Nextpool nur an, wenn ihre Adresse mit https beginnt und auf der Liste „Erlaubte Adressen für externe cmi5-Lerneinheiten“ steht. Sonst lehnt die Prüfung das Paket mit der Adresse als Grund ab.
+- Statt einer ZIP-Datei können Sie auch nur die Datei `cmi5.xml` hochladen, wenn alle Lerneinheiten auf erlaubten Servern liegen.
+- Eine neue Version darf Lerneinheiten ergänzen, entfernen oder vom TinCan-Format zu cmi5 wechseln. Lerneinheiten werden über ihre Kennung wiedererkannt; behalten Sie Kennungen deshalb bei, wenn Sie eine Einheit überarbeiten. Ein erreichter Abschluss bleibt erhalten.
+- Titel und Beschreibungen in mehreren Sprachen sind erlaubt. Angezeigt wird die Sprache der Person, sonst die erste Sprache im Paket.
 
 **Barrierefreiheit:** Nextpool prüft die Barrierefreiheit des Inhalts im Paket nicht und kann sie nicht verbessern, weil das Paket in einem abgeschotteten Rahmen läuft. Bitte prüfen Sie Pakete vor dem Veröffentlichen selbst. Dazu gehören mindestens die vollständige Bedienung per Tastatur, ein sichtbarer Fokus, ausreichender Kontrast, Alternativtexte für Bilder, Untertitel und Transkripte für Video und Ton, Bedienbarkeit bei Vergrößerung sowie Rückmeldungen, die auch ohne Farbe erkennbar sind.
 
@@ -178,12 +198,13 @@ Unter „Website-Administration“ > „Plugins“ > „Aktivitäten“ > „Nex
 - die „Standardwerte für neue Platzierungen“ für „Anzeige“, „Erforderlicher Status“ und „Bewertung aus“. Trainer/innen können sie beim Platzieren und später in der Aktivität ändern.
 - die „Höhe des eingebetteten Inhalts“ in Pixeln. In kleineren Fenstern passt sich der Rahmen an das Fenster an.
 - „Größtes entpacktes Paket (MB)“, standardmäßig 500. Der Wert gilt nur, wenn die maximale Uploadgröße der Website auf „Server-Limit“ steht; 0 bedeutet ohne Grenze.
+- „Erlaubte Adressen für externe cmi5-Lerneinheiten“, standardmäßig leer. Tragen Sie je Zeile eine https-Adresse ein, zum Beispiel `https://content.example.com/kurse`. Ein Eintrag erlaubt den Server mit allen Pfaden unterhalb des angegebenen Pfads. Jeder Server auf der Liste erhält beim Start die Kennung der Person auf Ihrer Website und für die Dauer der Sitzung Zugriff auf ihre Lerndaten in dieser Aktivität. Tragen Sie deshalb nur Anbieter ein, mit denen eine Rechtsgrundlage besteht, in der Regel ein Vertrag zur Auftragsverarbeitung. Nehmen Sie eine Adresse wieder heraus, starten die betroffenen Lerneinheiten nicht mehr; bisherige Ergebnisse bleiben erhalten.
 
 Wie lange ein Start gilt, stellen Sie im LRS mit „Gültigkeitsdauer von Startzugängen“ ein.
 
 ### Webserver-Protokolle
 
-Beim Start eines xAPI-Pakets steht der Startzugang in der Adresse `/mod/nextpool/content.php/…`, weil die gängigen Autorenwerkzeuge das so verlangen. Moodle protokolliert ihn nicht, Ihr Webserver aber in seinem Zugriffsprotokoll. Redigieren Sie für diesen Endpunkt den gesamten geheimen Pfadteil und die Query-Strings oder lassen Sie diese Anfragen im Zugriffsprotokoll aus. Nur die Query zu entfernen reicht nicht. Dasselbe gilt für signierte Vorschau-Adressen (`preview_content.php`, `preview_lrs.php`) und den SCORM-Content-Endpunkt. Prüfen Sie auch Reverse-Proxy- und Fehlerlogs. Technische Grenzen stehen in [security.md](../security.md).
+Beim Start eines TinCan-Pakets steht der Startzugang in der Adresse `/mod/nextpool/content.php/…`, weil die gängigen Autorenwerkzeuge das so verlangen. Bei cmi5-Paketen ist das nicht so: Die Lerneinheit holt sich ihren Zugang einmalig über eine eigene Adresse, und in der Startadresse steht nur eine Sitzungskennung ohne Zugriff auf Lerndaten. Moodle protokolliert ihn nicht, Ihr Webserver aber in seinem Zugriffsprotokoll. Redigieren Sie für diesen Endpunkt den gesamten geheimen Pfadteil und die Query-Strings oder lassen Sie diese Anfragen im Zugriffsprotokoll aus. Nur die Query zu entfernen reicht nicht. Dasselbe gilt für signierte Vorschau-Adressen (`preview_content.php`, `preview_lrs.php`) und den SCORM-Content-Endpunkt. Prüfen Sie auch Reverse-Proxy- und Fehlerlogs. Technische Grenzen stehen in [security.md](../security.md).
 
 Beispiele für das Auslassen der xAPI-Content-Anfragen:
 
@@ -208,7 +229,7 @@ Beim Zurücksetzen eines Kurses mit „Alle Bewertungen löschen“ werden auch 
 
 ## Grenzen
 
-- Nextpool spielt TinCan-Pakete ab. Pakete im Format cmi5 werden noch nicht unterstützt.
+- Nextpool spielt TinCan- und cmi5-Pakete ab. Bei cmi5 fehlen bewusst das Erlassen einzelner Lerneinheiten durch Trainer/innen und der Startmodus „Review“ (Ansehen nach dem Abschluss ohne neue Wertung). Wenn Sie das brauchen, melden Sie sich bei uns; wir prüfen es dann für eine spätere Version.
 - SCORM-Pakete platzieren Sie über den Katalog als „Lernpaket (SCORM)“; sie laufen dann in der Moodle-Aktivität „Lernpaket“. Ein eigener SCORM-2004-Player in Nextpool ist als Prototyp enthalten, standardmäßig ausgeschaltet und nicht für den Produktivbetrieb freigegeben.
 - Die Aktivität hat keine eigene Anbindung an die Moodle App.
 - Zwischenstände, die ein Paket nur im Browser ablegt statt im LRS, gelten nur bis zum Schließen des Inhalts.

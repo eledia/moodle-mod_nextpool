@@ -19,6 +19,8 @@ namespace mod_nextpool\local\preview;
 use local_nextpool\local\item_manager;
 use local_nextpool\local\status;
 use local_nextpool\local\version_manager;
+use mod_nextpool\local\cmi5\course_structure;
+use mod_nextpool\local\cmi5\external_hosts;
 use mod_nextpool\local\launcher;
 use mod_nextpool\local\package;
 
@@ -77,12 +79,116 @@ final class delivery {
         global $CFG;
         $value = token::issue($item, $version, $courseid);
         $manifest = package::extract($item, $version);
+        if ($manifest['format'] === package::FORMAT_CMI5) {
+            $url = self::cmi5_url($value, $manifest['structure']['units'][0]);
+            if ($url === null) {
+                throw new \moodle_exception('cmi5externalblocked', 'mod_nextpool', '', '');
+            }
+            return $url;
+        }
         return launcher::build_package_url('/mod/nextpool/preview_content.php/' . $value, [
             'endpoint' => (new \moodle_url('/mod/nextpool/preview_lrs.php/' . $value . '/'))->out(false),
             'auth' => 'Basic ' . base64_encode('preview:preview'),
             'actor' => ['objectType' => 'Agent', 'account' => ['homePage' => $CFG->wwwroot, 'name' => 'preview']],
             'registration' => \core\uuid::generate(),
         ], $manifest);
+    }
+
+    /**
+     * Preview chapters of a cmi5 package with several units, one frame per unit (FR-M09-20, task230).
+     *
+     * External units whose address is not allowed any more are left out.
+     *
+     * @param \stdClass $item Published item.
+     * @param \stdClass $version Published version.
+     * @param int $courseid Course id.
+     * @return array[] Each with title, url and frame (true).
+     */
+    public static function cmi5_chapters(\stdClass $item, \stdClass $version, int $courseid): array {
+        $value = token::issue($item, $version, $courseid);
+        $manifest = package::extract($item, $version);
+        $chapters = [];
+        foreach ($manifest['structure']['units'] as $unit) {
+            $url = self::cmi5_url($value, $unit);
+            if ($url !== null) {
+                $chapters[] = ['title' => course_structure::text($unit['title']), 'url' => $url->out(false), 'frame' => true];
+            }
+        }
+        return $chapters;
+    }
+
+    /**
+     * Preview launch URL of a cmi5 unit: the stateless receiver plays fetch URL and LRS, the unit runs in Browse mode.
+     *
+     * @param string $value Signed token.
+     * @param array $unit Unit of the course structure.
+     * @return \moodle_url|null Null for an external unit whose address is not allowed.
+     */
+    public static function cmi5_url(string $value, array $unit): ?\moodle_url {
+        global $CFG;
+        if ($unit['external'] && !external_hosts::is_allowed($unit['url'])) {
+            return null;
+        }
+        $query = [];
+        $own = $unit['external'] ? parse_url($unit['url'], PHP_URL_QUERY) : parse_url('x:/' . $unit['url'], PHP_URL_QUERY);
+        parse_str((string) $own, $query);
+        $path = package::strip_query($unit['url']);
+        $base = $unit['external'] ? $path : (new \moodle_url('/mod/nextpool/preview_content.php/' . $value . '/'
+            . implode('/', array_map('rawurlencode', explode('/', $path)))))->out(false);
+        $lrs = (new \moodle_url('/mod/nextpool/preview_lrs.php/' . $value . '/'))->out(false);
+        return new \moodle_url($base, $query + [
+            'endpoint' => $lrs,
+            'fetch' => $lrs . 'fetch',
+            'actor' => json_encode(['objectType' => 'Agent', 'account' => ['homePage' => $CFG->wwwroot, 'name' => 'preview']]),
+            'registration' => \core\uuid::generate(),
+            'activityId' => self::cmi5_activity_id($unit['hash']),
+        ]);
+    }
+
+    /**
+     * Activity id of a unit in the preview.
+     *
+     * @param string $hash Unit hash.
+     * @return string
+     */
+    public static function cmi5_activity_id(string $hash): string {
+        return (new \moodle_url('/mod/nextpool/preview_lrs.php', ['au' => $hash]))->out(false);
+    }
+
+    /**
+     * Launch data of a unit in the preview: Browse mode, the unit's rule, a fresh session id (cmi5 10).
+     *
+     * @param \stdClass $item Published item.
+     * @param \stdClass $version Published version.
+     * @param string $activityid Activity id the unit asks for.
+     * @return array|null Null if it is no unit of the version.
+     */
+    public static function cmi5_launch_data(\stdClass $item, \stdClass $version, string $activityid): ?array {
+        $manifest = package::get_manifest($item, $version);
+        if ($manifest === null || $manifest['format'] !== package::FORMAT_CMI5) {
+            return null;
+        }
+        foreach ($manifest['structure']['units'] as $unit) {
+            if (self::cmi5_activity_id($unit['hash']) !== $activityid) {
+                continue;
+            }
+            $data = [
+                'contextTemplate' => [
+                    'contextActivities' => ['grouping' => [['id' => $unit['id'], 'objectType' => 'Activity']]],
+                    'extensions' => ['https://w3id.org/xapi/cmi5/context/extensions/sessionid' => \core\uuid::generate()],
+                ],
+                'launchMode' => 'Browse',
+                'moveOn' => $unit['moveon'],
+            ];
+            if ($unit['masteryscore'] !== null) {
+                $data['masteryScore'] = $unit['masteryscore'];
+            }
+            if ($unit['launchparameters'] !== null) {
+                $data['launchParameters'] = $unit['launchparameters'];
+            }
+            return $data;
+        }
+        return null;
     }
 
     /**

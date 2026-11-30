@@ -35,6 +35,8 @@ final class rules {
     public const COMPLETION_PASSED = 'passed';
     /** @var string Complete when the package reports completed or passed (default). */
     public const COMPLETION_COMPLETEDORPASSED = 'completedorpassed';
+    /** @var string cmi5: complete when every unit meets the moveOn rule of the package (q201, M09). */
+    public const COMPLETION_CMI5 = 'cmi5';
 
     /** @var string Grade from the highest score (default). */
     public const GRADE_HIGHEST = 'highest';
@@ -112,7 +114,8 @@ final class rules {
         $grade = (string) ($rules['grademethod'] ?? '');
         return [
             'display' => array_key_exists($display, self::get_display_menu()) ? $display : self::DISPLAY_EMBED,
-            'completionstatus' => $completion === '' || array_key_exists($completion, self::get_completion_menu())
+            'completionstatus' => $completion === '' || $completion === self::COMPLETION_CMI5
+                    || array_key_exists($completion, self::get_completion_menu())
                 ? $completion : self::COMPLETION_COMPLETEDORPASSED,
             'grademethod' => array_key_exists($grade, self::get_grade_menu()) ? $grade : self::GRADE_HIGHEST,
         ];

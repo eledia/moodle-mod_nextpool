@@ -181,7 +181,7 @@ function xmldb_nextpool_upgrade($oldversion) {
             'local_nextpool',
             \local_nextpool\local\version_manager::FILEAREA_XAPIPACKAGE
         );
-        \local_nextpool\local\h5p_guard::report_removed('mod_nextpool', $removed, 'unpacked Nextpool xAPI packages', 'bug238');
+        \local_nextpool\local\h5p_guard::report_removed('mod_nextpool', $removed, 'xapipackages', 'bug238');
         upgrade_mod_savepoint(true, 2026111510, 'nextpool');
     }
     return true;

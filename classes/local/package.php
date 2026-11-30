@@ -18,12 +18,14 @@ namespace mod_nextpool\local;
 
 use local_nextpool\local\h5p_guard;
 use local_nextpool\local\version_manager;
+use mod_nextpool\local\cmi5\course_structure;
 
 /**
  * xAPI packages: check a version snapshot and unpack it once per version (plan §4.2).
  *
- * R1 knows TinCan packages (tincan.xml in the top folder, q32). validate() names the format,
- * so cmi5 (cmi5.xml) can be added in R2 next to it.
+ * Two formats (q32, M09): TinCan packages (tincan.xml in the top folder) and cmi5 course structures (cmi5.xml in
+ * the top folder of a ZIP, or the course structure file alone with absolute unit URLs, q217). A ZIP with both
+ * files is cmi5 (q213). validate() names the format.
  *
  * Unpacked files live in local_nextpool, context of the item, file area xapipackage,
  * itemid = version id. All placements of a version share them; they are delivered only
@@ -40,6 +42,9 @@ final class package {
 
     /** @var string Manifest of a TinCan package. */
     public const TINCAN_MANIFEST = 'tincan.xml';
+
+    /** @var string Package format cmi5 (cmi5.xml). */
+    public const FORMAT_CMI5 = 'cmi5';
 
     /** @var int Default of the setting maxunpackedsize in megabytes, used when the site sets no upload limit (q38). */
     public const DEFAULT_MAX_UNPACKED_MB = 500;
@@ -79,7 +84,7 @@ final class package {
     public static function validate_file(string $path): array {
         $archive = new \ZipArchive();
         if (!is_readable($path) || $archive->open($path, \ZipArchive::RDONLY) !== true) {
-            throw new \moodle_exception('error_package_notzip', 'mod_nextpool');
+            return self::validate_standalone($path);
         }
         try {
             $names = [];
@@ -107,11 +112,15 @@ final class package {
             if ($maxsize > 0 && $declaredsize > $maxsize) {
                 throw new \moodle_exception('error_package_toolarge', 'mod_nextpool', '', display_size($maxsize));
             }
-            $manifeststat = $archive->statName(self::TINCAN_MANIFEST);
+            // A ZIP with cmi5.xml is a cmi5 package, even if it also has tincan.xml (q213).
+            $manifestname = $archive->statName(course_structure::FILENAME) !== false
+                ? course_structure::FILENAME : self::TINCAN_MANIFEST;
+            $manifeststat = $archive->statName($manifestname);
             if ($manifeststat === false) {
                 throw new \moodle_exception('error_package_notincan', 'mod_nextpool');
             }
-            if ($manifeststat['size'] > self::MAX_MANIFEST_SIZE) {
+            $manifestlimit = $manifestname === course_structure::FILENAME ? course_structure::MAX_SIZE : self::MAX_MANIFEST_SIZE;
+            if ($manifeststat['size'] > $manifestlimit) {
                 throw new \moodle_exception('error_package_xml', 'mod_nextpool');
             }
             $xml = '';
@@ -142,7 +151,7 @@ final class package {
                         if ($entrysize > (int) $stat['size'] || ($maxsize > 0 && $actualsize > $maxsize)) {
                             throw new \moodle_exception('error_package_toolarge', 'mod_nextpool', '', display_size($maxsize));
                         }
-                        if ($name === self::TINCAN_MANIFEST) {
+                        if ($name === $manifestname) {
                             $xml .= $chunk;
                         }
                     }
@@ -156,12 +165,54 @@ final class package {
         } finally {
             $archive->close();
         }
+        if ($manifestname === course_structure::FILENAME) {
+            return self::cmi5_manifest(course_structure::parse($xml, $names));
+        }
         $manifest = self::read_tincan($xml);
         $launchfile = self::strip_query($manifest['launch']);
         if (!path::is_safe($launchfile) || str_ends_with($launchfile, '/') || !isset($names[$launchfile])) {
             throw new \moodle_exception('error_package_launch', 'mod_nextpool', '', s($manifest['launch']));
         }
         return ['format' => self::FORMAT_TINCAN] + $manifest;
+    }
+
+    /**
+     * Check a cmi5 course structure file without package (q217, cmi5 14.2): every unit URL must be absolute.
+     *
+     * @param string $path Absolute path of the file.
+     * @return array See cmi5_manifest().
+     * @throws \moodle_exception error_package_notzip if the file is neither a ZIP nor a course structure.
+     */
+    private static function validate_standalone(string $path): array {
+        $size = is_readable($path) ? filesize($path) : false;
+        if ($size === false || $size === 0 || $size > course_structure::MAX_SIZE) {
+            throw new \moodle_exception('error_package_notzip', 'mod_nextpool');
+        }
+        $xml = (string) file_get_contents($path);
+        if (!course_structure::is_course_structure(substr($xml, 0, 4096))) {
+            throw new \moodle_exception('error_package_notzip', 'mod_nextpool');
+        }
+        return self::cmi5_manifest(course_structure::parse($xml, null), true);
+    }
+
+    /**
+     * Launch data of a cmi5 version in the shape of validate(), plus the course structure.
+     *
+     * @param array $structure Parsed course structure, see course_structure.
+     * @param bool $standalone Whether the version is the course structure file without package.
+     * @return array{format:string,activityid:string,title:string,description:string,standalone:bool,structure:array}
+     *     activityid is the publisher id of the course; title and description in the current language (q218).
+     */
+    private static function cmi5_manifest(array $structure, bool $standalone = false): array {
+        $course = $structure['course'];
+        return [
+            'format' => self::FORMAT_CMI5,
+            'activityid' => $course['id'],
+            'title' => course_structure::text($course['title']),
+            'description' => course_structure::text($course['description']),
+            'standalone' => $standalone,
+            'structure' => $structure,
+        ];
     }
 
     /**
@@ -216,7 +267,19 @@ final class package {
                 return $manifest;
             }
             $manifest = self::validate($zip);
-            if (!self::is_extracted($contextid, (int) $version->id)) {
+            if (!empty($manifest['standalone'])) {
+                // A course structure without package: keep it as cmi5.xml, so that get_manifest() reads it like any.
+                $fs->delete_area_files($contextid, 'local_nextpool', version_manager::FILEAREA_XAPIPACKAGE, $version->id);
+                $fs->create_file_from_storedfile([
+                    'contextid' => $contextid,
+                    'component' => 'local_nextpool',
+                    'filearea' => version_manager::FILEAREA_XAPIPACKAGE,
+                    'itemid' => (int) $version->id,
+                    'filepath' => '/',
+                    'filename' => course_structure::FILENAME,
+                    'userid' => h5p_guard::get_owner(),
+                ], $zip);
+            } else if (!self::is_extracted($contextid, (int) $version->id)) {
                 $fs->delete_area_files($contextid, 'local_nextpool', version_manager::FILEAREA_XAPIPACKAGE, $version->id);
                 $result = get_file_packer('application/zip')->extract_to_storage(
                     $zip,
@@ -247,6 +310,10 @@ final class package {
      * @return array|null See validate(); null if the version is not unpacked or its manifest is invalid.
      */
     public static function get_manifest(\stdClass $item, \stdClass $version): ?array {
+        $cmi5 = self::get_file($item, (int) $version->id, course_structure::FILENAME);
+        if ($cmi5) {
+            return self::get_cmi5_manifest($cmi5, (int) $version->id);
+        }
         $file = self::get_file($item, (int) $version->id, self::TINCAN_MANIFEST);
         if (!$file || $file->get_filesize() > self::MAX_MANIFEST_SIZE) {
             return null;
@@ -256,6 +323,54 @@ final class package {
         } catch (\moodle_exception $e) {
             return null;
         }
+    }
+
+    /**
+     * Launch data of an unpacked cmi5 version; the parsed structure is cached per version (p220-j).
+     *
+     * Unit URLs were checked when the version was accepted; whether an external address is still allowed is checked
+     * again at each launch (FR-M09-26), so the structure is read here without the address list.
+     *
+     * @param \stored_file $file cmi5.xml of the version.
+     * @param int $versionid Version id.
+     * @return array|null See cmi5_manifest(); null if the file is too large or invalid.
+     */
+    private static function get_cmi5_manifest(\stored_file $file, int $versionid): ?array {
+        $cache = \cache::make('mod_nextpool', 'cmi5manifest');
+        $cached = $cache->get($versionid);
+        if (is_array($cached)) {
+            return self::cmi5_manifest($cached['structure'], $cached['standalone']);
+        }
+        if ($file->get_filesize() > course_structure::MAX_SIZE) {
+            return null;
+        }
+        try {
+            $structure = course_structure::parse_unchecked($file->get_content());
+        } catch (\moodle_exception $e) {
+            return null;
+        }
+        $standalone = !self::has_other_files($file, $versionid);
+        $cache->set($versionid, ['structure' => $structure, 'standalone' => $standalone]);
+        return self::cmi5_manifest($structure, $standalone);
+    }
+
+    /**
+     * Whether the unpacked area of a version has files besides cmi5.xml (else it is a course structure alone).
+     *
+     * @param \stored_file $file cmi5.xml of the version.
+     * @param int $versionid Version id.
+     * @return bool
+     */
+    private static function has_other_files(\stored_file $file, int $versionid): bool {
+        $files = get_file_storage()->get_area_files(
+            $file->get_contextid(),
+            'local_nextpool',
+            version_manager::FILEAREA_XAPIPACKAGE,
+            $versionid,
+            'id',
+            false
+        );
+        return count($files) > 1;
     }
 
     /**
@@ -305,14 +420,13 @@ final class package {
      * @return bool
      */
     private static function is_extracted(int $contextid, int $versionid): bool {
-        return get_file_storage()->file_exists(
-            $contextid,
-            'local_nextpool',
-            version_manager::FILEAREA_XAPIPACKAGE,
-            $versionid,
-            '/',
-            self::TINCAN_MANIFEST
-        );
+        $fs = get_file_storage();
+        foreach ([course_structure::FILENAME, self::TINCAN_MANIFEST] as $manifest) {
+            if ($fs->file_exists($contextid, 'local_nextpool', version_manager::FILEAREA_XAPIPACKAGE, $versionid, '/', $manifest)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

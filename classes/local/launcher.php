@@ -157,7 +157,9 @@ final class launcher {
         if ($e->errorcode === 'contentunavailable') {
             return get_string('contentunavailable', 'mod_nextpool');
         }
-        $message = get_string('error_launch', 'mod_nextpool');
+        // An external cmi5 unit whose address was taken off the list (q216): learners see that it is unavailable.
+        $key = $e->errorcode === 'cmi5externalblocked' ? 'cmi5unitunavailable' : 'error_launch';
+        $message = get_string($key, 'mod_nextpool');
         if (has_capability('moodle/course:manageactivities', $context)) {
             $message .= ' ' . get_string('error_launch_reason', 'mod_nextpool', s($e->getMessage()));
         }
@@ -250,7 +252,8 @@ final class launcher {
      *     another version (bug92).
      */
     public static function find_file(int $cmid, string $key, string $path): ?\stored_file {
-        $credential = api::get_launch($key);
+        $sessionuuid = cmi5\launcher::session_from_key($key);
+        $credential = $sessionuuid === null ? api::get_launch($key) : self::get_cmi5_target($sessionuuid);
         if (!$credential || (int) $credential->cmid !== $cmid) {
             return null;
         }
@@ -271,6 +274,39 @@ final class launcher {
         [$item, $versionid] = $resolved;
         $cache->set($key, ['cmid' => $cmid, 'contextid' => (int) $item->contextid, 'versionid' => $versionid]);
         return package::get_file($item, $versionid, $path);
+    }
+
+    /**
+     * Whether the applied version of an activity is a cmi5 package (M09).
+     *
+     * @param \cm_info $cm Course module.
+     * @return bool False also if there is nothing to launch.
+     */
+    public static function is_cmi5(\cm_info $cm): bool {
+        $target = self::get_target((int) $cm->id);
+        if ($target === null) {
+            return false;
+        }
+        $manifest = package::get_manifest($target->item, $target->version) ?? package::extract($target->item, $target->version);
+        return $manifest['format'] === package::FORMAT_CMI5;
+    }
+
+    /**
+     * Launch data of a cmi5 session for the delivery of unit files (p220-k): learner, course module and version.
+     *
+     * Files are delivered while the session is not abandoned and not older than the launch lifetime. The session key
+     * in the URL holds no permission for the LRS: the unit fetches its credential separately (fetch.php).
+     *
+     * @param string $sessionuuid Session id from the content key.
+     * @return \stdClass|null Object with cmid, userid and versionnr; null if the session cannot deliver files.
+     */
+    private static function get_cmi5_target(string $sessionuuid): ?\stdClass {
+        $session = api::get_cmi5_session($sessionuuid);
+        $ttl = \local_eledia_lrs\local\credential_manager::get_launch_ttl();
+        if (!$session || $session->state === 'abandoned' || (int) $session->timelaunched + $ttl < time()) {
+            return null;
+        }
+        return (object) ['cmid' => (int) $session->cmid, 'userid' => (int) $session->userid, 'versionnr' => $session->versionnr];
     }
 
     /**

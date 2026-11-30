@@ -1,0 +1,74 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_nextpool/cmi5_units_items
+
+    @copyright 2026 eLeDia GmbH
+    @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    List of mod_nextpool/cmi5_units, recursive for blocks.
+
+    Context variables required for this template:
+    * launchurl, sesskey - From the enclosing template
+    * items - Each a block (isblock, title, heading, items below it, url and count for a block page) or a unit
+      (title, hash, cmid, state, done, score, host, window, startlabel)
+
+    Example context (json):
+    {
+        "launchurl": "https://example.com/mod/nextpool/launch.php",
+        "sesskey": "abc",
+        "items": [
+            {"isblock": false, "title": "Escape routes", "hash": "b2", "cmid": 5, "state": "Started", "done": false,
+             "score": null, "host": null, "window": false, "startlabel": "Start Escape routes"}
+        ]
+    }
+}}
+<ul class="list-unstyled mb-0">
+{{#items}}
+    {{#isblock}}
+        <li class="mod_nextpool-cmi5block mb-3">
+            {{#url}}
+                <a href="{{url}}" class="fw-semibold">{{title}}</a> <span class="text-muted">({{#str}} cmi5unit_count, mod_nextpool, {{count}} {{/str}})</span>
+            {{/url}}
+            {{^url}}
+                <div class="fw-semibold mb-2" role="heading" aria-level="{{heading}}">{{title}}</div>
+                <div class="ms-3">
+                    {{> mod_nextpool/cmi5_units_items }}
+                </div>
+            {{/url}}
+        </li>
+    {{/isblock}}
+    {{^isblock}}
+        <li class="mod_nextpool-cmi5unit d-flex flex-wrap align-items-center gap-2 py-2 border-bottom">
+            <span class="flex-grow-1">
+                <span class="fw-semibold">{{title}}</span>
+                <span class="d-block small{{#done}} text-success{{/done}}{{^done}} text-muted{{/done}}">{{state}}{{#score}} · {{score}}{{/score}}</span>
+                {{#host}}<span id="mod_nextpool-cmi5host-{{cmid}}-{{hash}}" class="d-block small text-muted">{{#str}} cmi5unit_host, mod_nextpool, {{host}} {{/str}}</span>{{/host}}
+                {{#window}}<span id="mod_nextpool-cmi5window-{{cmid}}-{{hash}}" class="d-block small text-muted">{{#str}} windowhint, mod_nextpool {{/str}}</span>{{/window}}
+            </span>
+            <form method="post" action="{{launchurl}}"{{#window}} target="_blank"{{/window}}>
+                <input type="hidden" name="id" value="{{cmid}}">
+                <input type="hidden" name="au" value="{{hash}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <button type="submit" class="btn btn-outline-primary btn-sm" aria-label="{{startlabel}}"{{#host}} aria-describedby="mod_nextpool-cmi5host-{{cmid}}-{{hash}}"{{/host}}{{^host}}{{#window}} aria-describedby="mod_nextpool-cmi5window-{{cmid}}-{{hash}}"{{/window}}{{/host}}>
+                    {{#window}}<i class="icon fa fa-arrow-up-right-from-square fa-fw" aria-hidden="true"></i>{{/window}}{{^window}}<i class="icon fa fa-play fa-fw" aria-hidden="true"></i>{{/window}}{{#str}} launch, mod_nextpool {{/str}}
+                </button>
+            </form>
+        </li>
+    {{/isblock}}
+{{/items}}
+</ul>

@@ -70,6 +70,13 @@ class provider implements
         $collection->add_external_location_link('scormcontent', [
             'checkpoint' => 'privacy:metadata:scorm:checkpoint',
         ], 'privacy:metadata:scorm:contenthost');
+        // External cmi5 units load from addresses an administrator allowed (q207); the unit receives these.
+        $collection->add_external_location_link('cmi5externalunit', [
+            'actor' => 'privacy:metadata:cmi5external:actor',
+            'registration' => 'privacy:metadata:cmi5external:registration',
+            'session' => 'privacy:metadata:cmi5external:session',
+            'learningrecords' => 'privacy:metadata:cmi5external:learningrecords',
+        ], 'privacy:metadata:cmi5external');
         return $collection;
     }
 

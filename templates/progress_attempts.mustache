@@ -24,6 +24,7 @@
     * caption - Caption of the table
     * hasattempts - Whether there is any attempt
     * attempts - List of number, start (formatted date), version (HTML), result (text), score (HTML)
+    * hasunits, units - cmi5 package: title, state (text) and score (HTML) of each learning unit (M09)
     * profileurl - Profile of the person in the course
     * backurl - Progress page
 
@@ -35,6 +36,8 @@
             {"number": 1, "start": "1/10/26, 10:00", "version": "Version 1", "result": "Failed", "score": "40%"},
             {"number": 2, "start": "2/10/26, 10:00", "version": "Version 2", "result": "Passed", "score": "90%"}
         ],
+        "hasunits": true,
+        "units": [{"title": "Unit 1", "state": "Done", "score": "90%"}],
         "profileurl": "https://example.com/user/view.php?id=3&course=2",
         "backurl": "https://example.com/mod/nextpool/progress.php?id=5"
     }
@@ -76,4 +79,27 @@
     {{^hasattempts}}
     <div class="alert alert-info">{{#str}} progress_noattempts, mod_nextpool {{/str}}</div>
     {{/hasattempts}}
+    {{#hasunits}}
+    <div class="table-responsive">
+        <table class="generaltable mod_nextpool-unitstable">
+            <caption>{{#str}} cmi5units, mod_nextpool {{/str}}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} cmi5unit, mod_nextpool {{/str}}</th>
+                    <th scope="col">{{#str}} progress_status, mod_nextpool {{/str}}</th>
+                    <th scope="col">{{#str}} progress_score, mod_nextpool {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#units}}
+                <tr>
+                    <th scope="row">{{title}}</th>
+                    <td>{{state}}</td>
+                    <td>{{{score}}}</td>
+                </tr>
+                {{/units}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasunits}}
 </div>

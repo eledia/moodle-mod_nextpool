@@ -74,6 +74,14 @@ if ($ADMIN->fulltree) {
         \mod_nextpool\local\package::DEFAULT_MAX_UNPACKED_MB,
         0
     ));
+    // Addresses of cmi5 units outside the package (q207); empty allows none.
+    $settings->add(new admin_setting_configtextarea(
+        'mod_nextpool/cmi5externalhosts',
+        get_string('cmi5externalhosts', 'mod_nextpool'),
+        get_string('cmi5externalhosts_desc', 'mod_nextpool'),
+        '',
+        PARAM_RAW_TRIMMED
+    ));
 
     $settings->add(new admin_setting_heading(
         'mod_nextpool/scormheading',

@@ -35,9 +35,17 @@ final class receiver {
      * @param array $params Query parameters.
      * @param string $body Request body.
      * @param string $version xAPI version header.
+     * @param callable|null $launchdata For cmi5 units: function (string $activityid): ?array with LMS.LaunchData.
      * @return array Status, body and headers.
      */
-    public static function dispatch(string $method, string $resource, array $params, string $body, string $version): array {
+    public static function dispatch(
+        string $method,
+        string $resource,
+        array $params,
+        string $body,
+        string $version,
+        ?callable $launchdata = null
+    ): array {
         $head = $method === 'HEAD';
         $method = $head ? 'GET' : $method;
         $headers = [
@@ -56,6 +64,10 @@ final class receiver {
         }
         if ($method === 'GET' && $resource === 'about') {
             return $response(200, ['version' => ['1.0.0', '1.0.1', '1.0.2', '1.0.3']]);
+        }
+        // The cmi5 fetch URL (cmi5 8.2): stateless, so every POST gets the same preview token.
+        if ($resource === 'fetch') {
+            return $method === 'POST' ? $response(200, ['auth-token' => base64_encode('preview:preview')]) : $response(405);
         }
         if (!preg_match('/^1\.0\.[0-3]$/D', $version) || strlen($body) > self::MAX_BODY) {
             return $response(400);
@@ -94,8 +106,20 @@ final class receiver {
                 return $response(204);
             }
             if ($method === 'GET') {
+                $data = ($params['stateId'] ?? null) === 'LMS.LaunchData' && $launchdata !== null
+                    ? $launchdata((string) ($params['activityId'] ?? '')) : null;
+                if ($data !== null) {
+                    return $response(200, $data);
+                }
                 return isset($params['stateId']) ? $response(404) : $response(200, []);
             }
+        } else if ($resource === 'agents/profile') {
+            if ($method !== 'GET') {
+                return $response(204);
+            }
+            // The cmi5 learner preferences from the preview language (cmi5 11); other profiles do not exist here.
+            return ($params['profileId'] ?? null) === 'cmi5LearnerPreferences'
+                ? $response(200, ['languagePreference' => str_replace('_', '-', current_language())]) : $response(404);
         } else if ($resource === 'activities' && $method === 'GET') {
             return $response(200, ['objectType' => 'Activity', 'id' => (string) ($params['activityId'] ?? '')]);
         } else if ($resource === 'agents' && $method === 'GET') {

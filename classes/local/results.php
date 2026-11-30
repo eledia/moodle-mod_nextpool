@@ -127,6 +127,7 @@ final class results {
             rules::COMPLETION_COMPLETED => $evaluation->completed,
             rules::COMPLETION_PASSED => $evaluation->passed,
             rules::COMPLETION_COMPLETEDORPASSED => $evaluation->completed || $evaluation->passed,
+            rules::COMPLETION_CMI5 => !empty($evaluation->satisfied),
             default => false,
         };
     }
@@ -140,9 +141,16 @@ final class results {
      * @param int $userid User id.
      * @param int $cmid Course module id.
      * @param string $grademethod rules::GRADE_* constant.
+     * @param bool|null $cmi5 Whether the activity plays a cmi5 package, if the caller knows (saves the lookup);
+     *     null to find out.
      * @return \stdClass See evaluate().
      */
-    public static function get(int $userid, int $cmid, string $grademethod): \stdClass {
+    public static function get(int $userid, int $cmid, string $grademethod, ?bool $cmi5 = null): \stdClass {
+        // A cmi5 package: satisfaction of its units, blocks and course (M09, task227).
+        $structure = $cmi5 === false ? null : cmi5\satisfaction::get_structure($cmid);
+        if ($structure !== null) {
+            return cmi5\satisfaction::evaluate($userid, $cmid, $grademethod, $structure);
+        }
         $statements = api::get_launch_results($userid, $cmid, self::RESULT_VERBS);
         $evaluation = self::evaluate($statements, $grademethod);
         if (!$evaluation->started) {
@@ -171,6 +179,12 @@ final class results {
         }
         $nextpool->cmidnumber = $cm->idnumber;
         self::update_grades($nextpool, $userid, $void);
+        // With cmi5, the platform records satisfied for blocks and the course once they are met (cmi5 9.3.9).
+        $structure = cmi5\satisfaction::get_structure((int) $cm->id);
+        if ($structure !== null) {
+            $evaluation = cmi5\satisfaction::evaluate($userid, (int) $cm->id, (string) $nextpool->grademethod, $structure);
+            cmi5\satisfaction::record($userid, (int) $cm->id, $structure, $evaluation);
+        }
         $completion = new \completion_info($cm->get_course());
         if ($completion->is_enabled($cm) == COMPLETION_TRACKING_AUTOMATIC) {
             self::$void = $void;
@@ -285,10 +299,14 @@ final class results {
             ));
         }
         $current = $void ? [] : self::get_current_percent($nextpool, array_map('intval', $userids));
+        $cmi5 = cmi5\satisfaction::get_structure((int) $cm->id) !== null;
         $grades = [];
         foreach ($userids as $id) {
-            $score = self::get((int) $id, (int) $cm->id, (string) $nextpool->grademethod)->score;
-            $score = self::merge_score($current[(int) $id] ?? null, $score, (string) $nextpool->grademethod, !$userid);
+            $score = self::get((int) $id, (int) $cm->id, (string) $nextpool->grademethod, $cmi5)->score;
+            // With cmi5, the grade rule applies per unit; the grade is their average as it is now (q200). A grade stays
+            // only while no unit has a score any more (statements gone, q130).
+            $score = $cmi5 ? ($score ?? $current[(int) $id] ?? null)
+                : self::merge_score($current[(int) $id] ?? null, $score, (string) $nextpool->grademethod, !$userid);
             $grades[(int) $id] = (object) [
                 'userid' => (int) $id,
                 // No score and no grade, or a void took the score back: the grade goes (M03.AC03).

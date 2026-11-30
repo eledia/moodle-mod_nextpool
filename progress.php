@@ -81,12 +81,32 @@ if ($userid) {
         ];
     }
 
+    // A cmi5 package: state of each unit (M09, task229, FR-M09-19).
+    $units = [];
+    $structure = \mod_nextpool\local\cmi5\satisfaction::get_structure((int) $cm->id);
+    if ($structure !== null) {
+        $grademethod = (string) $DB->get_field('nextpool', 'grademethod', ['id' => $cm->instance], MUST_EXIST);
+        $evaluation = \mod_nextpool\local\cmi5\satisfaction::evaluate($userid, (int) $cm->id, $grademethod, $structure);
+        foreach ($structure['units'] as $unit) {
+            $state = $evaluation->units[$unit['hash']];
+            $key = $state->satisfied ? 'cmi5unit_satisfied' : ($state->started ? 'cmi5unit_started' : 'cmi5unit_notstarted');
+            $units[] = [
+                'title' => \mod_nextpool\local\cmi5\course_structure::text($unit['title']),
+                'state' => get_string($key, 'mod_nextpool'),
+                'score' => $state->score === null ? progress_table::none('progress_noscore')
+                    : get_string('percents', 'moodle', format_float($state->score, 2, true, true)),
+            ];
+        }
+    }
+
     echo $OUTPUT->header();
     echo $OUTPUT->heading($title, 2);
     echo $OUTPUT->render_from_template('mod_nextpool/progress_attempts', [
         'caption' => $title,
         'hasattempts' => !empty($attempts),
         'attempts' => $attempts,
+        'units' => $units,
+        'hasunits' => !empty($units),
         'profileurl' => (new moodle_url('/user/view.php', ['id' => $userid, 'course' => $course->id]))->out(false),
         'backurl' => $baseurl->out(false),
     ]);

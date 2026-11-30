@@ -1,0 +1,57 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_nextpool/cmi5_units
+
+    @copyright 2026 eLeDia GmbH
+    @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Learning units of a cmi5 package on the activity page (M09, task228): the outline of the package as nested
+    lists, each unit with its state as text, the server of external units, a new-window hint and a start button.
+    Large packages show one block per page (block, pages).
+
+    Context variables required for this template:
+    * launchurl, sesskey - Target of the start forms
+    * items - Units and blocks, see mod_nextpool/cmi5_units_items
+    * block - title and backurl of the block page shown, or null
+    * pages - Paging bar (HTML) or null
+
+    Example context (json):
+    {
+        "launchurl": "https://example.com/mod/nextpool/launch.php",
+        "sesskey": "abc",
+        "block": null,
+        "pages": null,
+        "items": [
+            {"isblock": true, "title": "Basics", "heading": 3, "url": null, "count": null, "items": [
+                {"isblock": false, "title": "Fire classes", "hash": "a1", "cmid": 5, "state": "Done", "done": true,
+                 "score": "Score: 80 %", "host": null, "window": false, "startlabel": "Start Fire classes"}
+            ]},
+            {"isblock": false, "title": "Escape routes", "hash": "b2", "cmid": 5, "state": "Not started", "done": false,
+             "score": null, "host": "content.example.org", "window": true, "startlabel": "Start Escape routes"}
+        ]
+    }
+}}
+<section class="mod_nextpool-cmi5units mb-4" aria-labelledby="mod_nextpool-cmi5units-heading">
+    <h2 id="mod_nextpool-cmi5units-heading" class="h5 mb-3">{{#str}} cmi5units, mod_nextpool {{/str}}</h2>
+    {{#block}}
+        <p class="mb-2"><a href="{{backurl}}">{{#str}} cmi5unit_back, mod_nextpool {{/str}}</a></p>
+        <h3 class="h6">{{title}}</h3>
+    {{/block}}
+    {{> mod_nextpool/cmi5_units_items }}
+    {{{pages}}}
+</section>

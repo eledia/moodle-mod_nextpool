@@ -40,6 +40,11 @@ class behat_mod_nextpool_generator extends behat_generator_base {
                 'datagenerator' => 'scorm_package',
                 'required' => ['activity'],
             ],
+            'cmi5 items' => [
+                'singular' => 'cmi5 item',
+                'datagenerator' => 'cmi5_item',
+                'required' => ['title'],
+            ],
             'launch statements' => [
                 'singular' => 'launch statement',
                 'datagenerator' => 'launch_statement',
@@ -63,6 +68,40 @@ class behat_mod_nextpool_generator extends behat_generator_base {
         if (!empty($data['author'])) {
             \local_nextpool\local\item_manager::update((int) $item->id, (object) [], [['name' => $data['author']]]);
         }
+    }
+
+    /**
+     * Create a published catalogue item of type xapi with a cmi5 package (M09).
+     * Fields: title, units (number of units, default 1; units 1 and 2 form a block when there are three or more),
+     * moveon (default Completed), launchmethod (default AnyWindow), externalurl (address of an extra external unit).
+     *
+     * @param array $data Row data.
+     */
+    protected function process_cmi5_item(array $data): void {
+        $count = max(1, (int) ($data['units'] ?? 1));
+        $units = [];
+        for ($i = 1; $i <= $count; $i++) {
+            $units[] = [
+                'id' => 'https://example.com/cmi5/au/' . $i,
+                'title' => ['en' => 'Unit ' . $i],
+                'moveOn' => $data['moveon'] ?? 'Completed',
+                'launchMethod' => $data['launchmethod'] ?? 'AnyWindow',
+                'block' => $count >= 3 && $i <= 2 ? 'https://example.com/cmi5/block/basics' : null,
+            ];
+        }
+        if (!empty($data['externalurl'])) {
+            $units[] = [
+                'id' => 'https://example.com/cmi5/au/external',
+                'title' => ['en' => 'External unit'],
+                'url' => $data['externalurl'],
+                'moveOn' => 'NotApplicable',
+            ];
+        }
+        $manifest = $this->componentdatagenerator->create_cmi5_manifest($units, ['en' => $data['title']]);
+        $this->componentdatagenerator->create_cmi5_item(
+            ['title' => $data['title'], 'license' => 'cc-4.0'],
+            $this->componentdatagenerator->create_cmi5_package($manifest)
+        );
     }
 
     /**

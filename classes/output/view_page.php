@@ -42,6 +42,8 @@ class view_page implements \renderable, \templatable {
      * @param \stdClass $nextpool Instance record.
      * @param \stdClass|null $target Placement, item and version (launcher::get_target()), null if unavailable.
      * @param array|null $status Own progress of the viewer (results::get_status()), null to leave it out.
+     * @param array|null $cmi5 For a cmi5 package: units (template data of cmi5_units, for several units) or unit
+     *     (the only unit: window, host); null for TinCan.
      */
     public function __construct(
         /** @var \cm_info Course module. */
@@ -51,7 +53,9 @@ class view_page implements \renderable, \templatable {
         /** @var \stdClass|null Placement, item and version. */
         protected ?\stdClass $target,
         /** @var array|null Own progress of the viewer. */
-        protected ?array $status = null
+        protected ?array $status = null,
+        /** @var array|null cmi5 units or the only unit. */
+        protected ?array $cmi5 = null
     ) {
     }
 
@@ -78,7 +82,10 @@ class view_page implements \renderable, \templatable {
             'launchurl' => (new \moodle_url('/mod/nextpool/launch.php'))->out(false),
             'cmid' => $this->cm->id,
             'sesskey' => sesskey(),
-            'window' => $this->nextpool->display === rules::DISPLAY_WINDOW,
+            'window' => $this->cmi5['unit']['window'] ?? ($this->nextpool->display === rules::DISPLAY_WINDOW),
+            // A cmi5 package with several units lists them with their own start buttons (M09, task228).
+            'cmi5units' => $this->cmi5['units'] ?? null,
+            'externalhost' => $this->cmi5['unit']['host'] ?? null,
             'status' => $this->status,
             // The activity header of core already shows the activity description, which the placement fills with the
             // catalogue description. Show the catalogue description only when the activity has none of its own, so

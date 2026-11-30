@@ -22,6 +22,10 @@
  * the session and this page shows it on GET, so a reload shows the same player instead of asking to send the
  * form again. A GET without an active launch of this activity goes back to the info page.
  *
+ * cmi5 packages (M09): the parameter au names the assignable unit (hash of its id; empty for the only unit). The
+ * launch URL carries no credential (the unit fetches it once); a unit that asks for its own window, or an activity
+ * shown in a new window, goes straight to the unit.
+ *
  * @package   mod_nextpool
  * @copyright 2026 eLeDia GmbH
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -33,6 +37,7 @@ use mod_nextpool\local\launcher;
 use mod_nextpool\local\rules;
 
 $id = required_param('id', PARAM_INT);
+$au = optional_param('au', '', PARAM_ALPHANUM);
 [$course, $cm] = get_course_and_cm_from_cmid($id, 'nextpool');
 $nextpool = $DB->get_record('nextpool', ['id' => $cm->instance], '*', MUST_EXIST);
 
@@ -44,7 +49,15 @@ $viewurl = new moodle_url('/mod/nextpool/view.php', ['id' => $cm->id]);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_sesskey();
     try {
-        $launch = launcher::start($cm, (int) $USER->id);
+        if (launcher::is_cmi5($cm)) {
+            $launch = \mod_nextpool\local\cmi5\launcher::start($cm, (int) $USER->id, $au);
+            if ($launch->window && !$launch->restarted) {
+                redirect($launch->url);
+            }
+            $launch->key = null;
+        } else {
+            $launch = launcher::start($cm, (int) $USER->id);
+        }
     } catch (moodle_exception $e) {
         redirect($viewurl, launcher::get_error_message($e, $context), null, \core\output\notification::NOTIFY_ERROR);
     }
@@ -58,6 +71,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $SESSION->mod_nextpool_launch[(int) $cm->id] = (object) [
         'url' => $launch->url->out(false),
         'key' => $launch->key,
+        'session' => $launch->session ?? null,
+        'window' => $launch->window ?? ($nextpool->display === rules::DISPLAY_WINDOW),
         'title' => $launch->title,
         'restarted' => $launch->restarted,
     ];
@@ -65,7 +80,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $launch = $SESSION->mod_nextpool_launch[(int) $cm->id] ?? null;
-if (!$launch || (int) (\local_eledia_lrs\api::get_launch($launch->key)->userid ?? 0) !== (int) $USER->id) {
+if ($launch && !empty($launch->session)) {
+    // A cmi5 launch is shown while its session is open.
+    $session = \local_eledia_lrs\api::get_cmi5_session($launch->session);
+    $active = $session && $session->state === 'open' && (int) $session->userid === (int) $USER->id;
+} else {
+    $active = $launch && (int) (\local_eledia_lrs\api::get_launch($launch->key)->userid ?? 0) === (int) $USER->id;
+}
+if (!$active) {
     // Nothing started here, or the credential expired or was revoked: start again from the info page.
     redirect($viewurl);
 }
@@ -80,7 +102,7 @@ $PAGE->set_activity_record($nextpool);
 $PAGE->add_body_class('path-mod-nextpool');
 $PAGE->activityheader->set_attrs(['description' => '']);
 
-if ($nextpool->display === rules::DISPLAY_WINDOW) {
+if ($launch->window ?? ($nextpool->display === rules::DISPLAY_WINDOW)) {
     // The content page is not a Moodle page, so the new window shows the notice first (q13, bug35).
     echo $OUTPUT->header();
     if ($restarted) {
